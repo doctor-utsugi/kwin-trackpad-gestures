@@ -117,8 +117,6 @@ private:
         // Fingers on the touchpad.
         Gesture,
         Animating,
-        // A swipe passed the threshold; waiting for the activity manager to switch.
-        SwitchPending,
         // Something else is switching activities; the target isn't known yet.
         ExternalPending,
         // The slide is over; the picture of the new desktop fades into the live one.
@@ -243,6 +241,10 @@ private:
     qreal m_progress = 0;
     // Whether the fingers started this slide.
     bool m_byGesture = false;
+    // The fingers let go past the threshold: the slide runs on to the end while
+    // the activity manager switches, whichever finishes first.
+    bool m_committed = false;
+    bool m_slideDone = false;
 
     struct Indicator {
         QSizeF window;

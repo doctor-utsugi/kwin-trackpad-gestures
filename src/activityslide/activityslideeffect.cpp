@@ -408,8 +408,9 @@ void ActivitySlideEffect::onSwipeProgress(int fingerDirection, qreal progress)
 
     const int direction = m_naturalSwipe ? -fingerDirection : fingerDirection;
 
-    if (m_state == State::Settling) {
-        // Don't make the fingers wait for Plasma to finish redrawing the last desktop.
+    // Don't make the fingers wait for the last slide to finish or for Plasma to
+    // finish redrawing its desktop; once the switch is done, start from there.
+    if (m_state == State::Settling || (m_state == State::Animating && m_committed && m_pendingSwitch.isEmpty())) {
         finish();
     }
     if (m_state == State::Idle) {
@@ -429,7 +430,7 @@ void ActivitySlideEffect::onSwipeProgress(int fingerDirection, qreal progress)
         m_state = State::Gesture;
         m_swipe.reset();
         holdWindowsVisible();
-    } else if (m_state == State::Animating && m_currentActivity == m_fromActivity && direction == m_direction) {
+    } else if (m_state == State::Animating && m_byGesture && !m_committed && direction == m_direction) {
         // Caught again while sliding back: pick it up from where it is.
         m_animation->stop();
         m_animationFinished = {};
@@ -451,13 +452,20 @@ void ActivitySlideEffect::onSwipeReleased()
     }
 
     if (!m_toActivity.isEmpty() && m_swipe.shouldComplete(m_distanceThreshold, m_flickVelocity)) {
-        // Nothing has switched yet. The switch takes the same path as one made from
-        // the pager, and the slide carries on from where the fingers left it.
-        m_state = State::SwitchPending;
+        // The switch takes the same path as one made from the pager. The slide
+        // doesn't wait for it: it carries on from where the fingers left it.
+        m_committed = true;
+        m_slideDone = false;
         if (m_carried && !m_carried->isOnAllActivities()) {
             m_carried->window()->setOnActivities({m_fromActivity, m_toActivity});
         }
         requestSwitch(m_toActivity);
+        animateTo(1, [this]() {
+            m_slideDone = true;
+            if (m_pendingSwitch.isEmpty()) {
+                settle();
+            }
+        });
     } else {
         animateTo(0, [this]() {
             finish();
@@ -512,14 +520,14 @@ void ActivitySlideEffect::onActivityChanged(const QString &id)
                 m_fadeAnimation->start();
             });
         }
-    } else if (m_state == State::SwitchPending && id == m_pendingSwitch) {
+    } else if (m_committed && id == m_pendingSwitch) {
         m_pendingSwitch.clear();
         m_switchTimeout->stop();
         m_holdDesktop = true;
         dropCarried();
-        animateTo(1, [this]() {
+        if (m_slideDone) {
             settle();
-        });
+        }
     } else if (m_state == State::ExternalPending) {
         const int from = m_activities.indexOf(previous);
         const int to = m_activities.indexOf(id);
@@ -672,6 +680,8 @@ void ActivitySlideEffect::dropCarried()
 void ActivitySlideEffect::finish()
 {
     m_byGesture = false;
+    m_committed = false;
+    m_slideDone = false;
     if (m_state == State::Preloading && m_currentActivity != m_preloadHome) {
         // Interrupted, by the screen locking for instance: go back to where the user was.
         requestSwitch(m_preloadHome);
