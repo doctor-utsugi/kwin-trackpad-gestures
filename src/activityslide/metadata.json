@@ -1,0 +1,9 @@
+{
+    "KPlugin": {
+        "Category": "Virtual Desktop Switching Animation",
+        "Description": "Slide between activities, following a three-finger horizontal touchpad swipe",
+        "EnabledByDefault": false,
+        "License": "GPL",
+        "Name": "Activity Slide"
+    }
+}

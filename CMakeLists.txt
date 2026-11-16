@@ -1,0 +1,46 @@
+cmake_minimum_required(VERSION 3.16)
+project(kwin-trackpad-gestures LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+set(QT_MAJOR_VERSION 6)
+find_package(ECM REQUIRED NO_MODULE)
+list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
+
+include(KDEInstallDirs)
+include(KDECMakeSettings)
+include(KDECompilerSettings NO_POLICY_SCOPE)
+
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Quick DBus Widgets)
+find_package(KF6 REQUIRED COMPONENTS Config CoreAddons I18n)
+find_package(KWin REQUIRED)
+
+function(add_trackpad_effect name dir)
+    set(sources ${ARGN})
+    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${dir}/qml.qrc)
+        list(APPEND sources ${dir}/qml.qrc)
+    endif()
+    kcoreaddons_add_plugin(${name}
+        SOURCES ${sources}
+        INSTALL_NAMESPACE "kwin/effects/plugins")
+    target_include_directories(${name} PRIVATE src)
+    target_compile_definitions(${name} PRIVATE -DTRANSLATION_DOMAIN=\"kwin\")
+    set_target_properties(${name} PROPERTIES AUTORCC ON)
+    target_link_libraries(${name} PRIVATE
+        KWin::kwin
+        KF6::ConfigCore
+        KF6::CoreAddons
+        KF6::I18n
+        Qt6::DBus
+        Qt6::Quick)
+endfunction()
+
+add_trackpad_effect(trackpadexpose src/expose
+    src/expose/main.cpp src/expose/trackpadexposeeffect.cpp)
+add_trackpad_effect(trackpadshowdesktop src/showdesktop
+    src/showdesktop/main.cpp src/showdesktop/trackpadshowdesktopeffect.cpp)
+add_trackpad_effect(activityslide src/activityslide
+    src/activityslide/main.cpp src/activityslide/activityslideeffect.cpp)

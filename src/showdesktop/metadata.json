@@ -1,0 +1,9 @@
+{
+    "KPlugin": {
+        "Category": "Window Management",
+        "Description": "Show the desktop with a three-finger swipe down that moves the windows aside as your fingers go",
+        "EnabledByDefault": false,
+        "License": "GPL",
+        "Name": "Trackpad Show Desktop"
+    }
+}

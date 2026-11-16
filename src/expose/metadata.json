@@ -1,0 +1,9 @@
+{
+    "KPlugin": {
+        "Category": "Window Management",
+        "Description": "Present Windows driven by a three-finger touchpad swipe that follows your fingers",
+        "EnabledByDefault": false,
+        "License": "GPL",
+        "Name": "Trackpad Exposé"
+    }
+}
