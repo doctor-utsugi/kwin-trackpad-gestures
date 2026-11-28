@@ -364,9 +364,10 @@ ActivitySlideEffect::Snapshots ActivitySlideEffect::capture(Capture what)
         SceneView delegate(scene, screen, nullptr, nullptr);
         delegate.setViewport(screen->geometryF());
         delegate.setScale(screen->scale());
-        scene->prePaint(&delegate);
-        scene->paint(renderTarget, QPoint(), screen->geometry());
-        scene->postPaint();
+        // Since KWin 6.6.7 the view paints itself, and takes a region in device pixels.
+        delegate.prePaint();
+        delegate.paint(renderTarget, QPoint(), Region(Rect(QPoint(), screen->pixelSize())));
+        delegate.postPaint();
 
         snapshots[screen] = std::move(snapshot);
     }
