@@ -5,7 +5,7 @@
 set -euo pipefail
 
 name=kwin-trackpad-gestures
-effects=(trackpadexpose trackpadshowdesktop activityslide)
+effects=(trackpadexpose trackpadshowdesktop activityslide trackpadvolume)
 repo="$(cd "$(dirname "$0")" && pwd)"
 owner="$(stat -c %U "$repo")"
 state=/usr/local/lib/$name

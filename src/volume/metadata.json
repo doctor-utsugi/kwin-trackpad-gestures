@@ -1,0 +1,9 @@
+{
+    "KPlugin": {
+        "Category": "Window Management",
+        "Description": "Raise or lower the volume with a four-finger swipe up or down, one step per stretch of the swipe",
+        "EnabledByDefault": false,
+        "License": "GPL",
+        "Name": "Trackpad Volume"
+    }
+}

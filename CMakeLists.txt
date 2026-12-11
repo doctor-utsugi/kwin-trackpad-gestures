@@ -44,3 +44,5 @@ add_trackpad_effect(trackpadshowdesktop src/showdesktop
     src/showdesktop/main.cpp src/showdesktop/trackpadshowdesktopeffect.cpp)
 add_trackpad_effect(activityslide src/activityslide
     src/activityslide/main.cpp src/activityslide/activityslideeffect.cpp)
+add_trackpad_effect(trackpadvolume src/volume
+    src/volume/main.cpp src/volume/trackpadvolumeeffect.cpp)
