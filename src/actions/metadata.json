@@ -1,0 +1,9 @@
+{
+    "KPlugin": {
+        "Category": "Window Management",
+        "Description": "Run the actions set in the Trackpad Gestures app on touchpad swipes: volume, brightness, any KDE shortcut or a command",
+        "EnabledByDefault": false,
+        "License": "GPL",
+        "Name": "Trackpad Actions"
+    }
+}

@@ -9,7 +9,7 @@ fingers, as on macOS:
 | Three fingers down | Show desktop, or bring the windows back |
 | Three fingers left or right | Slide to the next or previous activity |
 | Four fingers left or right | The same, taking the focused window along |
-| Four fingers up or down | Raise or lower the volume (needs KWin's Overview off) |
+| Anything else | Set it in the Trackpad Gestures app (see below) |
 
 Each one moves as far as your fingers have gone. If you lift them past half the
 distance, or flick quickly, it completes; otherwise it falls back.
@@ -76,6 +76,19 @@ its highlight bar follows the swipe. The slide's state is on the session bus
 `io.github.doctorutsugi.ActivitySlide`), and the widget hands the effect the
 geometry of its bar with `SetIndicator`, so the effect draws the bar itself and
 it keeps up with the fingers.
+
+## Trackpad Gestures app
+
+KDE lacks a settings page for touchpad gestures, so this repo installs one: **Trackpad Gestures** in the application menu (`trackpad-gestures-config`). It shows a touchpad diagram with buttons for each direction across three-finger and four-finger swipes. You can assign each swipe to:
+
+- Exposé on a swipe up, show desktop on a swipe down, or activity slide left and right, using your choice of finger count.
+- Volume or screen brightness, tracking your fingers step by step.
+- Any global KDE shortcut, selected from a searchable list.
+- A shell command.
+
+Volume, brightness, shortcuts, and commands run through the Trackpad Actions effect, which reads its configuration from `[Effect-trackpadactions]` in `kwinrc`. Clicking Apply reloads only the modified effects.
+
+Some gestures are reserved by KWin and cannot be reassigned: three-finger and four-finger swipes left or right switch virtual desktops whenever multiple desktops sit in a row. The app displays these as locked. KWin's Overview also uses four-finger swipes up and down; if you assign actions to these directions, the app flags the conflict and offers to disable Overview.
 
 ## Install
 

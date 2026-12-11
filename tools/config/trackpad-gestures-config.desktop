@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Trackpad Gestures
+Name[es]=Gestos del trackpad
+Comment=Choose what each touchpad swipe does
+Comment[es]=Elige qué hace cada gesto del trackpad
+Exec=trackpad-gestures-config
+Icon=input-touchpad
+Categories=Settings;HardwareSettings;Qt;KDE;
+Keywords=touchpad;gestures;swipe;trackpad;gestos;

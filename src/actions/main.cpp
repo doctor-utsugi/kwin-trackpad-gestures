@@ -4,14 +4,14 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 
-#include "trackpadvolumeeffect.h"
+#include "trackpadactionseffect.h"
 
 namespace KWin
 {
 
-KWIN_EFFECT_FACTORY_SUPPORTED(TrackpadVolumeEffect,
+KWIN_EFFECT_FACTORY_SUPPORTED(TrackpadActionsEffect,
                               "metadata.json",
-                              return TrackpadVolumeEffect::supported();)
+                              return TrackpadActionsEffect::supported();)
 
 } // namespace KWin
 

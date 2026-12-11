@@ -44,5 +44,14 @@ add_trackpad_effect(trackpadshowdesktop src/showdesktop
     src/showdesktop/main.cpp src/showdesktop/trackpadshowdesktopeffect.cpp)
 add_trackpad_effect(activityslide src/activityslide
     src/activityslide/main.cpp src/activityslide/activityslideeffect.cpp)
-add_trackpad_effect(trackpadvolume src/volume
-    src/volume/main.cpp src/volume/trackpadvolumeeffect.cpp)
+add_trackpad_effect(trackpadactions src/actions
+    src/actions/main.cpp src/actions/trackpadactionseffect.cpp)
+
+# The app that sets which swipe does what.
+add_executable(trackpad-gestures-config
+    tools/config/main.cpp tools/config/backend.cpp tools/config/qml.qrc)
+set_target_properties(trackpad-gestures-config PROPERTIES AUTORCC ON AUTOMOC ON)
+target_link_libraries(trackpad-gestures-config PRIVATE
+    Qt6::Quick Qt6::Widgets Qt6::DBus KF6::ConfigCore)
+install(TARGETS trackpad-gestures-config DESTINATION ${KDE_INSTALL_BINDIR})
+install(FILES tools/config/trackpad-gestures-config.desktop DESTINATION ${KDE_INSTALL_APPDIR})
