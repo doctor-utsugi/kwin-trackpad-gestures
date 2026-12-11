@@ -79,7 +79,7 @@ it keeps up with the fingers.
 
 ## Trackpad Gestures app
 
-KDE lacks a settings page for touchpad gestures, so this repo installs one: **Trackpad Gestures** in the application menu (`trackpad-gestures-config`). It shows a touchpad diagram with buttons for each direction across three-finger and four-finger swipes. You can assign each swipe to:
+KDE lacks a settings page for touchpad gestures, so this repo installs one: **Trackpad Gestures** in the application menu (`trackpad-gestures-config`). It shows a touchpad diagram with buttons for each direction for three-, four- and five-finger swipes. You can assign each swipe to:
 
 - Exposé on a swipe up, show desktop on a swipe down, or activity slide left and right, using your choice of finger count.
 - Volume or screen brightness, tracking your fingers step by step.
