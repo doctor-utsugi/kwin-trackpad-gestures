@@ -140,7 +140,7 @@ Kirigami.ApplicationWindow {
 
     readonly property var summary: {
         const out = [];
-        for (let f = 3; f <= 5; ++f) {
+        for (let f = 3; f <= 4; ++f) {
             for (const d of directions) {
                 if (locked(f, d)) {
                     out.push({ where: qsTr("%1 fingers %2").arg(f).arg(d), what: qsTr("Switch desktop (KDE)") });
@@ -219,7 +219,7 @@ Kirigami.ApplicationWindow {
                 Row {
                     spacing: 0
                     Repeater {
-                        model: [3, 4, 5]
+                        model: [3, 4]
                         QQC2.Button {
                             text: qsTr("%1 fingers").arg(modelData)
                             checkable: true

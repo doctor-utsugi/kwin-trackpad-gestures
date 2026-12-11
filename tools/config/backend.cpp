@@ -89,7 +89,7 @@ QString Backend::save(const QVariantMap &slotMap, bool overview)
 
     QMap<QString, int> fingers; // animated effect -> finger count, absent = off
     QJsonArray custom;
-    for (int f = 3; f <= 5; ++f) {
+    for (int f = 3; f <= 4; ++f) {
         for (const QString &dir : DIRECTIONS) {
             const QVariantMap s = slotMap.value(key(f, dir)).toMap();
             const QString action = s.value(QStringLiteral("action")).toString();
