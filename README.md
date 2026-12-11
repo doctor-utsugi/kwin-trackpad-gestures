@@ -9,6 +9,7 @@ fingers, as on macOS:
 | Three fingers down | Show desktop, or bring the windows back |
 | Three fingers left or right | Slide to the next or previous activity |
 | Four fingers left or right | The same, taking the focused window along |
+| Four fingers up or down | Raise or lower the volume (needs KWin's Overview off) |
 
 Each one moves as far as your fingers have gone. If you lift them past half the
 distance, or flick quickly, it completes; otherwise it falls back.
