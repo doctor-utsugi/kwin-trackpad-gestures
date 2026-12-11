@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Sets how fast the expose and show desktop effects may chase the fingers during a swipe,
+# and applies it to the running session at once.
+#   trackpad-speed        ask for values in a loop, to try several in a row
+#   trackpad-speed 5      set 5 full movements per second
+#   trackpad-speed 0      no limit: the effects follow the fingers raw
+set -euo pipefail
+
+effects=(trackpadexpose trackpadshowdesktop)
+qdbus=$(command -v qdbus6 || command -v qdbus)
+
+current() {
+    kreadconfig6 --file kwinrc --group Effect-trackpadexpose --key MaxSpeed --default 6
+}
+
+apply() {
+    local speed=$1
+    if ! [[ $speed =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+        echo "Not a number: $speed" >&2
+        return 1
+    fi
+    for e in "${effects[@]}"; do
+        kwriteconfig6 --file kwinrc --group "Effect-$e" --key MaxSpeed "$speed"
+        "$qdbus" org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect "$e"
+    done
+    if [[ $speed == 0 ]]; then
+        echo "No limit: the effects follow the fingers raw."
+    else
+        echo "Top speed $speed: a flick from closed to open takes about $(awk "BEGIN { printf \"%.0f\", 3000 / $speed }") ms."
+    fi
+}
+
+if [[ $# -gt 0 ]]; then
+    apply "$1"
+    exit
+fi
+
+echo "Top speed now: $(current) full movements per second (default 6; 0 = no limit)."
+echo "Type a value and try a swipe; Enter on its own or q quits."
+while read -rp "speed> " speed; do
+    [[ -z $speed || $speed == q ]] && break
+    apply "$speed" || true
+done

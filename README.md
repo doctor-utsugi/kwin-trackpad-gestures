@@ -137,14 +137,16 @@ or log out and back in:
 ```ini
 [Effect-trackpadexpose]
 FingerCount=3
-DistanceThreshold=0.5
-FlickVelocity=2.5
+DistanceThreshold=0.3
+FlickVelocity=1.5
+MaxSpeed=6
 
 [Effect-trackpadshowdesktop]
 FingerCount=3
-SwipeDistance=300
-DistanceThreshold=0.5
-FlickVelocity=1.5
+SwipeDistance=200
+DistanceThreshold=0.3
+FlickVelocity=1.0
+MaxSpeed=6
 
 [Effect-activityslide]
 FingerCount=3
@@ -161,6 +163,10 @@ PreloadDesktops=true
 - `SwipeDistance` is the finger travel, in touchpad units, of a full movement.
   For Exposé it is fixed at 200 logical pixels.
 - `DistanceThreshold` is the fraction of a full movement needed to complete it.
+- `MaxSpeed` caps how fast the expose and show desktop movements chase the fingers, in
+  full movements per second, both while the fingers move and in the animation after
+  they lift, so a fast flick glides instead of jumping. 0 means no limit. `trackpad-speed` sets it and applies it at once: with no argument it asks
+  for values in a loop, to try several in a row.
 - `FlickVelocity` is how many full movements per second count as a flick.
 - With `NaturalSwipe=true`, swiping left brings in the next activity from the
   right; set it to `false` to reverse that.

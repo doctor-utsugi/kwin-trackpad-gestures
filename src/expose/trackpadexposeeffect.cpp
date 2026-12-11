@@ -51,6 +51,11 @@ int TrackpadExposeEffect::animationDuration() const
     return m_animationDuration;
 }
 
+qreal TrackpadExposeEffect::maxSpeed() const
+{
+    return m_maxSpeed;
+}
+
 bool TrackpadExposeEffect::ignoreMinimized() const
 {
     return false;
@@ -65,10 +70,16 @@ void TrackpadExposeEffect::reconfigure(ReconfigureFlags)
 {
     const KConfigGroup group = effects->config()->group(QStringLiteral("Effect-trackpadexpose"));
     m_fingerCount = group.readEntry("FingerCount", 3);
-    m_distanceThreshold = group.readEntry("DistanceThreshold", 0.5);
-    m_flickVelocity = group.readEntry("FlickVelocity", 2.5);
+    m_distanceThreshold = group.readEntry("DistanceThreshold", 0.3);
+    m_flickVelocity = group.readEntry("FlickVelocity", 1.5);
 
-    const int duration = int(animationTime(300ms).count());
+    const qreal maxSpeed = std::max(0.0, group.readEntry("MaxSpeed", 6.0));
+    if (m_maxSpeed != maxSpeed) {
+        m_maxSpeed = maxSpeed;
+        Q_EMIT maxSpeedChanged();
+    }
+
+    const int duration = int(animationTime(150ms).count());
     if (m_animationDuration != duration) {
         m_animationDuration = duration;
         Q_EMIT animationDurationChanged();
@@ -210,12 +221,24 @@ void TrackpadExposeEffect::deactivate(int timeout)
             QMetaObject::invokeMethod(view->rootItem(), "stop");
         }
     }
-    m_shutdownTimer->start(timeout);
+    // A capped speed can make the close animation outlast the timeout; closeFinished() ends it sooner.
+    m_shutdownTimer->start(m_maxSpeed > 0 ? std::max(timeout, int(3000 / m_maxSpeed)) : timeout);
     // While closing, an upward swipe reopens the view instead of waiting for the timer.
     m_status = Status::Inactive;
 
     setGestureInProgress(false);
     setPartialActivationFactor(0.0);
+}
+
+void TrackpadExposeEffect::closeFinished()
+{
+    // Called from a QML signal handler: tearing the view down there would delete it mid-handler.
+    QTimer::singleShot(0, this, [this]() {
+        if (m_status == Status::Inactive && m_shutdownTimer->isActive()) {
+            m_shutdownTimer->stop();
+            realDeactivate();
+        }
+    });
 }
 
 void TrackpadExposeEffect::realDeactivate()

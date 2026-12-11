@@ -55,3 +55,4 @@ target_link_libraries(trackpad-gestures-config PRIVATE
     Qt6::Quick Qt6::Widgets Qt6::DBus KF6::ConfigCore)
 install(TARGETS trackpad-gestures-config DESTINATION ${KDE_INSTALL_BINDIR})
 install(FILES tools/config/trackpad-gestures-config.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+install(PROGRAMS tools/trackpad-speed DESTINATION ${KDE_INSTALL_BINDIR})

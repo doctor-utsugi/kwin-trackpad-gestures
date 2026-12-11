@@ -25,11 +25,33 @@ Item {
     // 0 = desktop as it is, 1 = windows laid out. Follows the fingers during a swipe,
     // and animates to the nearest end once the effect settles.
     property real progress: 0
+    // Where the fingers are during a swipe; progress chases it at a capped speed.
+    property real fingerTarget: 0
+
+    function follow(factor) {
+        progressAnimation.stop();
+        fingerTarget = factor;
+        if (effect.maxSpeed > 0) {
+            if (!fingerFollow.running) {
+                fingerFollow.start();
+            }
+        } else {
+            progress = factor;
+        }
+    }
 
     function settle() {
+        fingerFollow.stop();
         progressAnimation.stop();
+        const target = organized ? 1 : 0;
+        // OutCubic starts at three times its average speed; stretch it so that peak stays under maxSpeed.
+        let duration = container.effect.animationDuration;
+        if (container.effect.maxSpeed > 0) {
+            duration = Math.max(duration, 3000 * Math.abs(target - progress) / container.effect.maxSpeed);
+        }
+        progressAnimation.duration = duration;
         progressAnimation.from = progress;
-        progressAnimation.to = organized ? 1 : 0;
+        progressAnimation.to = target;
         progressAnimation.start();
     }
 
@@ -37,8 +59,7 @@ Item {
         animationEnabled = true;
         organized = true;
         if (effect.gestureInProgress) {
-            progressAnimation.stop();
-            progress = effect.partialActivationFactor;
+            follow(effect.partialActivationFactor);
         } else {
             settle();
         }
@@ -49,26 +70,44 @@ Item {
         settle();
     }
 
+    // During a swipe the view chases the fingers at a capped speed, so a fast flick glides instead of jumping.
+    FrameAnimation {
+        id: fingerFollow
+        onTriggered: {
+            const dt = Math.min(frameTime, 0.05);
+            const cap = container.effect.maxSpeed * dt;
+            const diff = container.fingerTarget - container.progress;
+            const step = diff * (1 - Math.exp(-dt / 0.035));
+            container.progress += Math.max(-cap, Math.min(cap, step));
+            if (Math.abs(container.fingerTarget - container.progress) < 0.001) {
+                container.progress = container.fingerTarget;
+                stop();
+            }
+        }
+    }
+
     NumberAnimation {
         id: progressAnimation
         target: container
         property: "progress"
-        duration: container.effect.animationDuration
         easing.type: Easing.OutCubic
+        onFinished: {
+            if (!container.organized) {
+                container.effect.closeFinished();
+            }
+        }
     }
 
     Connections {
         target: container.effect
         function onPartialActivationFactorChanged() {
             if (container.effect.gestureInProgress) {
-                progressAnimation.stop();
-                container.progress = container.effect.partialActivationFactor;
+                container.follow(container.effect.partialActivationFactor);
             }
         }
         function onGestureInProgressChanged() {
             if (container.effect.gestureInProgress) {
-                progressAnimation.stop();
-                container.progress = container.effect.partialActivationFactor;
+                container.follow(container.effect.partialActivationFactor);
             } else {
                 container.settle();
             }
@@ -108,10 +147,19 @@ Item {
         activity: KWinComponents.Workspace.currentActivity
         desktop: KWinComponents.Workspace.currentDesktop
         outputName: targetScreen.name
+    }
+
+    // Fixed radius so the blur is computed once; animating the radius re-blurs the whole screen every frame.
+    KWinComponents.DesktopBackground {
+        activity: KWinComponents.Workspace.currentActivity
+        desktop: KWinComponents.Workspace.currentDesktop
+        outputName: targetScreen.name
+        opacity: container.progress
+        visible: opacity > 0
 
         layer.enabled: true
         layer.effect: FastBlur {
-            radius: 64 * container.progress
+            radius: 64
         }
     }
 

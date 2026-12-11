@@ -24,6 +24,7 @@ class TrackpadExposeEffect : public QuickSceneEffect
 {
     Q_OBJECT
     Q_PROPERTY(int animationDuration READ animationDuration NOTIFY animationDurationChanged)
+    Q_PROPERTY(qreal maxSpeed READ maxSpeed NOTIFY maxSpeedChanged)
     Q_PROPERTY(bool ignoreMinimized READ ignoreMinimized CONSTANT)
     Q_PROPERTY(qreal partialActivationFactor READ partialActivationFactor NOTIFY partialActivationFactorChanged)
     Q_PROPERTY(bool gestureInProgress READ gestureInProgress NOTIFY gestureInProgressChanged)
@@ -41,6 +42,7 @@ public:
     TrackpadExposeEffect();
 
     int animationDuration() const;
+    qreal maxSpeed() const;
     bool ignoreMinimized() const;
 
     void reconfigure(ReconfigureFlags) override;
@@ -52,9 +54,12 @@ public:
 public Q_SLOTS:
     void activate();
     void deactivate(int timeout);
+    // The close animation ended; shuts the effect down without waiting for the timer.
+    void closeFinished();
 
 Q_SIGNALS:
     void animationDurationChanged();
+    void maxSpeedChanged();
     void partialActivationFactorChanged();
     void gestureInProgressChanged();
     void searchTextChanged();
@@ -83,7 +88,9 @@ private:
     Status m_status = Status::Inactive;
     qreal m_partialActivationFactor = 0;
     bool m_gestureInProgress = false;
-    int m_animationDuration = 300;
+    int m_animationDuration = 150;
+    // Top speed the view chases the fingers at, in full movements per second; 0 follows them raw.
+    qreal m_maxSpeed = 6;
 
     SwipeTracker m_swipe;
 

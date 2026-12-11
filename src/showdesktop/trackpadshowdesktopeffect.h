@@ -10,6 +10,7 @@
 #include "effect/effectwindow.h"
 #include "swipetracker.h"
 
+#include <QElapsedTimer>
 #include <QPointF>
 
 #include <map>
@@ -81,6 +82,9 @@ private:
     bool m_hiding = true;
     // How far along that movement, 0 to 1.
     qreal m_progress = 0;
+    // Where the fingers are; m_progress chases it each frame at a capped speed.
+    qreal m_gestureTarget = 0;
+    QElapsedTimer m_frameClock;
     // Set while this effect changes show desktop itself, so it doesn't animate twice.
     bool m_changing = false;
 
@@ -92,7 +96,9 @@ private:
     qreal m_swipeDistance = 300;
     qreal m_distanceThreshold = 0.5;
     qreal m_flickVelocity = 1.5;
-    int m_animationDuration = 300;
+    int m_animationDuration = 150;
+    // Top speed the windows chase the fingers at, in full movements per second; 0 follows them raw.
+    qreal m_maxSpeed = 6;
 };
 
 } // namespace KWin

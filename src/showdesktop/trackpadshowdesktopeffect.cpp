@@ -15,6 +15,8 @@
 
 #include <QVariantAnimation>
 
+#include <cmath>
+
 using namespace std::chrono_literals;
 
 namespace KWin
@@ -22,6 +24,8 @@ namespace KWin
 
 // Finger travel, in touchpad units, before a swipe commits to an axis.
 static constexpr qreal s_axisLockDistance = 12;
+// How quickly the windows catch up with the fingers, in seconds.
+static constexpr qreal s_followTime = 0.035;
 
 // KWin's swipe shortcuts stop reporting progress after a short travel, and the
 // Exposé effect already claims the downward swipe, so this follows the raw deltas.
@@ -90,10 +94,11 @@ void TrackpadShowDesktopEffect::reconfigure(ReconfigureFlags)
 {
     const KConfigGroup group = effects->config()->group(QStringLiteral("Effect-trackpadshowdesktop"));
     m_fingerCount = group.readEntry("FingerCount", 3);
-    m_swipeDistance = std::max(50.0, group.readEntry("SwipeDistance", 300.0));
-    m_distanceThreshold = group.readEntry("DistanceThreshold", 0.5);
-    m_flickVelocity = group.readEntry("FlickVelocity", 1.5);
-    m_animationDuration = int(animationTime(300ms).count());
+    m_swipeDistance = std::max(50.0, group.readEntry("SwipeDistance", 200.0));
+    m_distanceThreshold = group.readEntry("DistanceThreshold", 0.3);
+    m_flickVelocity = group.readEntry("FlickVelocity", 1.0);
+    m_maxSpeed = std::max(0.0, group.readEntry("MaxSpeed", 6.0));
+    m_animationDuration = int(animationTime(150ms).count());
 }
 
 int TrackpadShowDesktopEffect::requestedEffectChainPosition() const
@@ -163,6 +168,9 @@ void TrackpadShowDesktopEffect::swipeUpdate(const QPointF &delta)
             });
             collectWindows(m_hiding);
             m_swipe.reset();
+            m_progress = 0;
+            m_gestureTarget = 0;
+            m_frameClock.restart();
             m_state = State::Gesture;
         }
     }
@@ -172,7 +180,8 @@ void TrackpadShowDesktopEffect::swipeUpdate(const QPointF &delta)
 
     const qreal progress = std::clamp(m_rawDelta.y() / m_swipeDistance, 0.0, 1.0);
     m_swipe.record(progress);
-    setProgress(progress);
+    m_gestureTarget = progress;
+    effects->addRepaintFull();
 }
 
 void TrackpadShowDesktopEffect::swipeEnd()
@@ -231,7 +240,13 @@ void TrackpadShowDesktopEffect::animateTo(qreal target, bool commit)
     m_animation->stop();
     m_animation->setStartValue(m_progress);
     m_animation->setEndValue(target);
-    m_animation->setDuration(std::max(120, int(m_animationDuration * std::abs(target - m_progress))));
+    const qreal distance = std::abs(target - m_progress);
+    int duration = std::max(50, int(m_animationDuration * distance));
+    if (m_maxSpeed > 0) {
+        // OutCubic starts at three times its average speed; stretch it so that peak stays under m_maxSpeed.
+        duration = std::max(duration, int(3000 * distance / m_maxSpeed));
+    }
+    m_animation->setDuration(duration);
     m_animation->start();
 }
 
@@ -248,6 +263,20 @@ void TrackpadShowDesktopEffect::prePaintScreen(ScreenPrePaintData &data)
 {
     if (m_state != State::Idle) {
         data.mask |= PAINT_SCREEN_WITH_TRANSFORMED_WINDOWS;
+    }
+    if (m_state == State::Gesture && m_rawAxis == 1) {
+        const qreal dt = std::clamp(m_frameClock.restart() / 1000.0, 0.0, 0.05);
+        const qreal diff = m_gestureTarget - m_progress;
+        if (m_maxSpeed > 0) {
+            m_progress += std::clamp(diff * (1 - std::exp(-dt / s_followTime)), -m_maxSpeed * dt, m_maxSpeed * dt);
+        } else {
+            m_progress = m_gestureTarget;
+        }
+        if (std::abs(m_gestureTarget - m_progress) > 0.001) {
+            effects->addRepaintFull();
+        } else {
+            m_progress = m_gestureTarget;
+        }
     }
     effects->prePaintScreen(data);
 }
