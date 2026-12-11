@@ -93,7 +93,7 @@ void TrackpadShowDesktopEffect::reconfigure(ReconfigureFlags)
     m_swipeDistance = std::max(50.0, group.readEntry("SwipeDistance", 300.0));
     m_distanceThreshold = group.readEntry("DistanceThreshold", 0.5);
     m_flickVelocity = group.readEntry("FlickVelocity", 1.5);
-    m_animationDuration = animationTime(300ms);
+    m_animationDuration = int(animationTime(300ms).count());
 }
 
 int TrackpadShowDesktopEffect::requestedEffectChainPosition() const
@@ -244,20 +244,20 @@ void TrackpadShowDesktopEffect::finish()
     effects->addRepaintFull();
 }
 
-void TrackpadShowDesktopEffect::prePaintScreen(ScreenPrePaintData &data, std::chrono::milliseconds presentTime)
+void TrackpadShowDesktopEffect::prePaintScreen(ScreenPrePaintData &data)
 {
     if (m_state != State::Idle) {
         data.mask |= PAINT_SCREEN_WITH_TRANSFORMED_WINDOWS;
     }
-    effects->prePaintScreen(data, presentTime);
+    effects->prePaintScreen(data);
 }
 
-void TrackpadShowDesktopEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data, std::chrono::milliseconds presentTime)
+void TrackpadShowDesktopEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data)
 {
     if (m_windows.contains(w)) {
         data.setTransformed();
     }
-    effects->prePaintWindow(view, w, data, presentTime);
+    effects->prePaintWindow(view, w, data);
 }
 
 void TrackpadShowDesktopEffect::paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data)

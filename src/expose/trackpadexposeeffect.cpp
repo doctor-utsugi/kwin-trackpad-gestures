@@ -68,7 +68,7 @@ void TrackpadExposeEffect::reconfigure(ReconfigureFlags)
     m_distanceThreshold = group.readEntry("DistanceThreshold", 0.5);
     m_flickVelocity = group.readEntry("FlickVelocity", 2.5);
 
-    const int duration = animationTime(300ms);
+    const int duration = int(animationTime(300ms).count());
     if (m_animationDuration != duration) {
         m_animationDuration = duration;
         Q_EMIT animationDurationChanged();
