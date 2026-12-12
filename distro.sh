@@ -59,14 +59,14 @@ install_build_deps() {
             ;;
         dnf)
             sudo dnf install -y cmake extra-cmake-modules gcc-c++ "kwin-devel-$version" \
-                kf6-kconfig-devel kf6-kcoreaddons-devel qt6-qtbase-devel
+                kf6-kconfig-devel kf6-kcoreaddons-devel kf6-kglobalaccel-devel qt6-qtbase-devel
             ;;
         pacman)
             sudo pacman -S --needed --noconfirm cmake extra-cmake-modules gcc make
             ;;
         zypper)
             sudo zypper --non-interactive install cmake kf6-extra-cmake-modules gcc-c++ "kwin6-devel = $version" \
-                kf6-kconfig-devel kf6-kcoreaddons-devel qt6-base-devel
+                kf6-kconfig-devel kf6-kcoreaddons-devel kf6-kglobalaccel-devel qt6-base-devel
             ;;
         *)
             echo "Unknown package manager: install KWin's development files, cmake, extra-cmake-modules and a C++ compiler, then run this again." >&2

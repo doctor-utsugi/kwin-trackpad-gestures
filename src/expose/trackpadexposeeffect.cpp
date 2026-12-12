@@ -9,6 +9,8 @@
 #include "effect/effecthandler.h"
 
 #include <KConfigGroup>
+#include <KGlobalAccel>
+#include <KLocalizedString>
 
 #include <QAction>
 #include <QQmlEngine>
@@ -24,6 +26,7 @@ TrackpadExposeEffect::TrackpadExposeEffect()
     : m_shutdownTimer(new QTimer(this))
     , m_upAction(new QAction(this))
     , m_downAction(new QAction(this))
+    , m_toggleAction(new QAction(this))
 {
     m_shutdownTimer->setSingleShot(true);
     connect(m_shutdownTimer, &QTimer::timeout, this, &TrackpadExposeEffect::realDeactivate);
@@ -34,6 +37,13 @@ TrackpadExposeEffect::TrackpadExposeEffect()
     setSource(QUrl(QStringLiteral("qrc:/trackpadexpose/Main.qml")));
 
     reconfigure(ReconfigureAll);
+
+    // No default keys: they are set in System Settings > Shortcuts > KWin.
+    m_toggleAction->setObjectName(QStringLiteral("TrackpadExpose"));
+    m_toggleAction->setText(i18n("Toggle Trackpad Exposé"));
+    KGlobalAccel::self()->setDefaultShortcut(m_toggleAction, {});
+    KGlobalAccel::self()->setShortcut(m_toggleAction, {});
+    connect(m_toggleAction, &QAction::triggered, this, &TrackpadExposeEffect::toggle);
 
     // Gestures can't be unregistered, so the finger count is read once per load.
     connect(m_upAction, &QAction::triggered, this, &TrackpadExposeEffect::onUpReleased);
@@ -169,7 +179,16 @@ void TrackpadExposeEffect::activate()
         return;
     }
 
-    m_shutdownTimer->stop();
+    // Reopened while the close animation runs: the views still exist and need restarting.
+    if (m_shutdownTimer->isActive()) {
+        m_shutdownTimer->stop();
+        const auto screens = effects->screens();
+        for (const auto screen : screens) {
+            if (QuickSceneView *view = viewForScreen(screen)) {
+                QMetaObject::invokeMethod(view->rootItem(), "start");
+            }
+        }
+    }
     m_status = Status::Active;
 
     setGestureInProgress(false);
@@ -177,6 +196,18 @@ void TrackpadExposeEffect::activate()
 
     m_searchText = QString();
     setRunning(true);
+}
+
+void TrackpadExposeEffect::toggle()
+{
+    if (effects->hasActiveFullScreenEffect() && effects->activeFullScreenEffect() != this) {
+        return;
+    }
+    if (m_status == Status::Active || m_status == Status::Activating) {
+        deactivate(m_animationDuration);
+    } else {
+        activate();
+    }
 }
 
 void TrackpadExposeEffect::partialActivate(qreal factor)

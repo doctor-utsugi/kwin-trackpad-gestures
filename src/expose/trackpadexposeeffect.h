@@ -54,6 +54,8 @@ public:
 public Q_SLOTS:
     void activate();
     void deactivate(int timeout);
+    // Opens or closes the view from the keyboard shortcut.
+    void toggle();
     // The close animation ended; shuts the effect down without waiting for the timer.
     void closeFinished();
 
@@ -83,6 +85,7 @@ private:
     QTimer *m_shutdownTimer;
     QAction *m_upAction;
     QAction *m_downAction;
+    QAction *m_toggleAction;
     QList<QUuid> m_windowIds;
     QString m_searchText;
     Status m_status = Status::Inactive;

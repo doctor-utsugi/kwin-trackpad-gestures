@@ -15,7 +15,7 @@ include(KDECompilerSettings NO_POLICY_SCOPE)
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Quick DBus Widgets)
-find_package(KF6 REQUIRED COMPONENTS Config CoreAddons I18n)
+find_package(KF6 REQUIRED COMPONENTS Config CoreAddons GlobalAccel I18n)
 find_package(KWin REQUIRED)
 
 function(add_trackpad_effect name dir)
@@ -33,6 +33,7 @@ function(add_trackpad_effect name dir)
         KWin::kwin
         KF6::ConfigCore
         KF6::CoreAddons
+        KF6::GlobalAccel
         KF6::I18n
         Qt6::DBus
         Qt6::Quick)
