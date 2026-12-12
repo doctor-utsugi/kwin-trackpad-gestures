@@ -269,9 +269,9 @@ Item {
                 TapHandler {
                     acceptedPointerTypes: PointerDevice.Generic | PointerDevice.Pen
                     acceptedButtons: Qt.MiddleButton
-                    // Close even if the pointer moved past the drag threshold while pressed.
-                    gesturePolicy: TapHandler.ReleaseWithinBounds
-                    onTapped: window.closeWindow();
+                    // Close on press, so a moving pointer can't turn the click into a cancelled drag.
+                    gesturePolicy: TapHandler.WithinBounds
+                    onPressedChanged: if (pressed) window.closeWindow();
                 }
             }
             onActivated: effect.deactivate(container.effect.animationDuration);
