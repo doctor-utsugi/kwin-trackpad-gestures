@@ -269,6 +269,8 @@ Item {
                 TapHandler {
                     acceptedPointerTypes: PointerDevice.Generic | PointerDevice.Pen
                     acceptedButtons: Qt.MiddleButton
+                    // Close even if the pointer moved past the drag threshold while pressed.
+                    gesturePolicy: TapHandler.ReleaseWithinBounds
                     onTapped: window.closeWindow();
                 }
             }
