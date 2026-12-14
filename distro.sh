@@ -55,7 +55,7 @@ install_build_deps() {
     local pm="$1" version="$2"
     case "$pm" in
         apt)
-            sudo apt-get install -y cmake extra-cmake-modules g++ "kwin-dev=$version"
+            sudo apt-get install -y cmake extra-cmake-modules g++ "kwin-dev=$version" libkf6globalaccel-dev
             ;;
         dnf)
             sudo dnf install -y cmake extra-cmake-modules gcc-c++ "kwin-devel-$version" \
