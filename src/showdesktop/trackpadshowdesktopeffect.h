@@ -69,7 +69,8 @@ private:
     void collectWindows(bool hiding);
     void onShowingDesktopChanged(bool showing);
     void setProgress(qreal progress);
-    void animateTo(qreal target, bool commit);
+    // capped: the speed limit only applies after a swipe; Meta+D or the panel button stays fast.
+    void animateTo(qreal target, bool commit, bool capped);
     void finish();
 
     std::unique_ptr<ShowDesktopSwipeSpy> m_spy;
@@ -99,6 +100,8 @@ private:
     int m_animationDuration = 150;
     // Top speed the windows chase the fingers at, in full movements per second; 0 follows them raw.
     qreal m_maxSpeed = 6;
+    // Top speed of the animation after the fingers lift; 0 lets it run at the normal duration.
+    qreal m_releaseSpeed = 12;
 };
 
 } // namespace KWin

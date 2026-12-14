@@ -27,27 +27,62 @@ Item {
     property real progress: 0
     // Where the fingers are during a swipe; progress chases it at a capped speed.
     property real fingerTarget: 0
+    // A swipe and its release drive a spring: progress has its own velocity, so it never stops dead
+    // and a release carries on with the speed the fingers had.
+    property real springTarget: 0
+    property real velocity: 0
+    property real fingerVelocity: 0
+    property real lastFinger: 0
+    property bool released: false
+    // Closing by picking a window (or Esc) overshoots a little, so the chosen window grows just past its
+    // size and settles back. A swipe down still lands without a bounce.
+    property bool bounceClose: false
+    // The search field is built once the swipe ends; building it as the swipe starts stalls KWin.
+    property bool searchReady: false
 
     function follow(factor) {
         progressAnimation.stop();
         fingerTarget = factor;
-        if (effect.maxSpeed > 0) {
-            if (!fingerFollow.running) {
-                fingerFollow.start();
-            }
-        } else {
-            progress = factor;
+        bounceClose = false;
+        if (!spring.running) {
+            lastFinger = factor;
+            fingerVelocity = 0;
+            velocity = 0;
+            released = false;
+            spring.start();
         }
     }
 
-    function settle() {
-        fingerFollow.stop();
-        progressAnimation.stop();
+    // capped: the speed limit only applies after a swipe; a click, Esc or a shortcut stays fast.
+    function settle(capped) {
         const target = organized ? 1 : 0;
-        // OutCubic starts at three times its average speed; stretch it so that peak stays under maxSpeed.
+        bounceClose = !capped && target === 0;
+        if (bounceClose) {
+            progressAnimation.stop();
+            springTarget = 0;
+            released = true;
+            if (!spring.running) {
+                velocity = 0;
+                spring.start();
+            }
+            return;
+        }
+        if (capped) {
+            // After a swipe the spring settles it, keeping the speed the fingers left it with.
+            progressAnimation.stop();
+            springTarget = target;
+            released = true;
+            if (!spring.running) {
+                spring.start();
+            }
+            return;
+        }
+        spring.stop();
+        progressAnimation.stop();
+        // OutCubic starts at three times its average speed; stretch it so that peak stays under releaseSpeed.
         let duration = container.effect.animationDuration;
-        if (container.effect.maxSpeed > 0) {
-            duration = Math.max(duration, 3000 * Math.abs(target - progress) / container.effect.maxSpeed);
+        if (capped && container.effect.releaseSpeed > 0) {
+            duration = Math.max(duration, 3000 * Math.abs(target - progress) / container.effect.releaseSpeed);
         }
         progressAnimation.duration = duration;
         progressAnimation.from = progress;
@@ -56,32 +91,70 @@ Item {
     }
 
     function start() {
+        if (!effect.gestureInProgress) {
+            searchReady = true;
+        }
         animationEnabled = true;
         organized = true;
         if (effect.gestureInProgress) {
             follow(effect.partialActivationFactor);
         } else {
-            settle();
+            settle(false);
         }
     }
 
     function stop() {
         organized = false;
-        settle();
+        settle(effect.gestureInProgress);
     }
 
-    // During a swipe the view chases the fingers at a capped speed, so a fast flick glides instead of jumping.
+    // Spring that follows the fingers (position and speed) during a swipe, then settles on release.
     FrameAnimation {
-        id: fingerFollow
+        id: spring
         onTriggered: {
             const dt = Math.min(frameTime, 0.05);
-            const cap = container.effect.maxSpeed * dt;
-            const diff = container.fingerTarget - container.progress;
-            const step = diff * (1 - Math.exp(-dt / 0.035));
-            container.progress += Math.max(-cap, Math.min(cap, step));
-            if (Math.abs(container.fingerTarget - container.progress) < 0.001) {
-                container.progress = container.fingerTarget;
+            if (!container.released) {
+                // Smoothed finger speed: feeding it to the spring keeps the view on the fingers without lag.
+                const raw = (container.fingerTarget - container.lastFinger) / Math.max(dt, 0.001);
+                container.lastFinger = container.fingerTarget;
+                container.fingerVelocity += (raw - container.fingerVelocity) * (1 - Math.exp(-dt / 0.03));
+                // Past the end the view stretches a little, with resistance, and springs back on release.
+                container.springTarget = container.fingerTarget + 0.06 * (1 - Math.exp(-3 * container.effect.overshoot));
+            }
+            // Tracking: stiff and almost critically damped. Release: softer, with a small bounce.
+            const omega = container.bounceClose ? 23 : (container.released ? 26 : 50);
+            // Closing is critically damped so it eases into the desktop instead of hitting it.
+            const zeta = container.bounceClose ? 0.78 : (!container.released ? 0.95 : (container.springTarget > 0 ? 0.62 : 1.0));
+            // At either end the fingers can keep moving but the target can't, so their speed no longer counts.
+            const atEnd = container.fingerTarget <= 0 || container.fingerTarget >= 1;
+            const targetVelocity = container.released || atEnd ? 0 : container.fingerVelocity;
+            const cap = container.effect.maxSpeed > 0 ? container.effect.maxSpeed : 1000;
+            let x = container.progress;
+            let v = container.velocity;
+            const n = Math.ceil(dt / 0.004);
+            const h = dt / n;
+            for (let i = 0; i < n; i++) {
+                const a = omega * omega * (container.springTarget - x) + 2 * zeta * omega * (targetVelocity - v);
+                v = Math.max(-cap, Math.min(cap, v + a * h));
+                x += v * h;
+            }
+            if (container.released) {
+                // Closing ends at the desktop as it is; going past it would move windows off their places.
+                if (container.springTarget === 0 && x <= 0 && !container.bounceClose) {
+                    x = 0;
+                    v = 0;
+                }
+            }
+            x = Math.max(-0.08, Math.min(1.08, x));
+            container.velocity = v;
+            container.progress = x;
+            // Ends once the rest of the bounce would be invisible: the chosen window takes input only after this.
+            if (container.released && Math.abs(container.springTarget - x) < 0.003 && Math.abs(v) < 0.05) {
+                container.progress = container.springTarget;
                 stop();
+                if (!container.organized) {
+                    container.effect.closeFinished();
+                }
             }
         }
     }
@@ -109,7 +182,8 @@ Item {
             if (container.effect.gestureInProgress) {
                 container.follow(container.effect.partialActivationFactor);
             } else {
-                container.settle();
+                container.searchReady = true;
+                container.settle(true);
             }
         }
     }
@@ -117,7 +191,7 @@ Item {
     Keys.onEscapePressed: effect.deactivate(container.effect.animationDuration);
 
     Keys.priority: Keys.AfterItem
-    Keys.forwardTo: searchField
+    Keys.forwardTo: searchLoader.item ? [searchLoader.item] : []
     Keys.onLeftPressed: {
         let view = effect.getView(Qt.LeftEdge)
         if (view) {
@@ -189,48 +263,53 @@ Item {
     ColumnLayout {
         width: targetScreen.geometry.width
         height: targetScreen.geometry.height
-        PlasmaExtras.SearchField {
-            id: searchField
+        Loader {
+            id: searchLoader
             Layout.alignment: Qt.AlignCenter
             Layout.topMargin: Kirigami.Units.gridUnit
             Layout.preferredWidth: Math.min(parent.width, 20 * Kirigami.Units.gridUnit)
-            focus: false
+            // Holds the field's height (30 px at the default 18 px grid unit) so the windows don't shift when it appears.
+            Layout.preferredHeight: item ? item.implicitHeight : Math.round(Kirigami.Units.gridUnit * 5 / 3)
+            active: container.searchReady
+            sourceComponent: PlasmaExtras.SearchField {
+                focus: false
 
-            // Don't confuse users into thinking it's a full search
-            placeholderText: i18nd("kwin", "Filter windows…")
+                // Don't confuse users into thinking it's a full search
+                placeholderText: i18nd("kwin", "Filter windows…")
 
-            opacity: container.progress
+                opacity: container.progress
 
-            // We can't use activeFocus because is not reliable on qml effects
-            text: effect.searchText
-            // not onTextEdited so that the UI always stays in sync
-            onTextChanged: {
-                effect.searchText = text;
-                heap.resetSelected();
-                heap.selectNextItem(WindowHeap.Direction.Down);
-            }
-            Keys.priority: Keys.AfterItem
-            Keys.forwardTo: heap
-            Keys.onPressed: {
-                switch (event.key) {
-                case Qt.Key_Down:
-                    heap.forceActiveFocus();
-                    break;
-                case Qt.Key_Return:
-                case Qt.Key_Enter:
+                // We can't use activeFocus because is not reliable on qml effects
+                text: effect.searchText
+                // not onTextEdited so that the UI always stays in sync
+                onTextChanged: {
+                    effect.searchText = text;
+                    heap.resetSelected();
+                    heap.selectNextItem(WindowHeap.Direction.Down);
+                }
+                Keys.priority: Keys.AfterItem
+                Keys.forwardTo: heap
+                Keys.onPressed: {
+                    switch (event.key) {
+                    case Qt.Key_Down:
+                        heap.forceActiveFocus();
+                        break;
+                    case Qt.Key_Return:
+                    case Qt.Key_Enter:
+                        heap.forceActiveFocus();
+                        if (heap.count === 1) {
+                            heap.activateIndex(0);
+                        }
+                        break;
+                    default:
+                        break;
+                    }
+                }
+                Keys.onEnterPressed: {
                     heap.forceActiveFocus();
                     if (heap.count === 1) {
-                        heap.activateIndex(0);
+                        heap.activateCurrentClient();
                     }
-                    break;
-                default:
-                    break;
-                }
-            }
-            Keys.onEnterPressed: {
-                heap.forceActiveFocus();
-                if (heap.count === 1) {
-                    heap.activateCurrentClient();
                 }
             }
         }

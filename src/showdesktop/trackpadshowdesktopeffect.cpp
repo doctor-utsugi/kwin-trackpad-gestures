@@ -7,6 +7,7 @@
 #include "trackpadshowdesktopeffect.h"
 #include "core/output.h"
 #include "effect/effecthandler.h"
+#include "prewarm.h"
 #include "input.h"
 #include "input_event.h"
 #include "input_event_spy.h"
@@ -98,6 +99,7 @@ void TrackpadShowDesktopEffect::reconfigure(ReconfigureFlags)
     m_distanceThreshold = group.readEntry("DistanceThreshold", 0.3);
     m_flickVelocity = group.readEntry("FlickVelocity", 1.0);
     m_maxSpeed = std::max(0.0, group.readEntry("MaxSpeed", 6.0));
+    m_releaseSpeed = std::max(0.0, group.readEntry("ReleaseSpeed", 12.0));
     m_animationDuration = int(animationTime(150ms).count());
 }
 
@@ -158,7 +160,7 @@ void TrackpadShowDesktopEffect::swipeUpdate(const QPointF &delta)
         // Only a swipe that starts downwards is ours; up and sideways belong to other effects.
         m_rawAxis = (m_rawDelta.y() > std::abs(m_rawDelta.x())) ? 1 : -1;
         if (m_rawAxis == 1) {
-            if (m_state == State::Animating || effects->isScreenLocked() || effects->hasActiveFullScreenEffect()) {
+            if (m_state == State::Animating || effects->isScreenLocked() || otherEffectHoldsScreen()) {
                 m_rawAxis = -1;
                 return;
             }
@@ -193,9 +195,9 @@ void TrackpadShowDesktopEffect::swipeEnd()
         return;
     }
     if (m_swipe.shouldComplete(m_distanceThreshold, m_flickVelocity)) {
-        animateTo(1, true);
+        animateTo(1, true, true);
     } else {
-        animateTo(0, false);
+        animateTo(0, false, true);
     }
     m_swipe.reset();
 }
@@ -218,7 +220,7 @@ void TrackpadShowDesktopEffect::onShowingDesktopChanged(bool showing)
     }
     m_progress = 0;
     m_state = State::Gesture;
-    animateTo(1, false);
+    animateTo(1, false, false);
 }
 
 void TrackpadShowDesktopEffect::setProgress(qreal progress)
@@ -227,7 +229,7 @@ void TrackpadShowDesktopEffect::setProgress(qreal progress)
     effects->addRepaintFull();
 }
 
-void TrackpadShowDesktopEffect::animateTo(qreal target, bool commit)
+void TrackpadShowDesktopEffect::animateTo(qreal target, bool commit, bool capped)
 {
     if (commit) {
         // Switch now, so the state is right even if the animation is cut short;
@@ -242,9 +244,9 @@ void TrackpadShowDesktopEffect::animateTo(qreal target, bool commit)
     m_animation->setEndValue(target);
     const qreal distance = std::abs(target - m_progress);
     int duration = std::max(50, int(m_animationDuration * distance));
-    if (m_maxSpeed > 0) {
-        // OutCubic starts at three times its average speed; stretch it so that peak stays under m_maxSpeed.
-        duration = std::max(duration, int(3000 * distance / m_maxSpeed));
+    if (capped && m_releaseSpeed > 0) {
+        // OutCubic starts at three times its average speed; stretch it so that peak stays under m_releaseSpeed.
+        duration = std::max(duration, int(3000 * distance / m_releaseSpeed));
     }
     m_animation->setDuration(duration);
     m_animation->start();

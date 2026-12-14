@@ -7,6 +7,10 @@
 
 #include "trackpadexposeeffect.h"
 #include "effect/effecthandler.h"
+#include "input.h"
+#include "input_event.h"
+#include "input_event_spy.h"
+#include "workspace.h"
 
 #include <KConfigGroup>
 #include <KGlobalAccel>
@@ -22,12 +26,84 @@ using namespace std::chrono_literals;
 namespace KWin
 {
 
+// Observes input only, never changes or swallows it. KWin calls it before its gesture recognizer,
+// so a prepared view is dropped before the other swipe effects see a fullscreen effect.
+class FingerWatch : public InputEventSpy
+{
+public:
+    explicit FingerWatch(TrackpadExposeEffect *effect)
+        : m_effect(effect)
+    {
+    }
+
+    void holdGestureBegin(PointerHoldGestureBeginEvent *event) override
+    {
+        if (event->fingerCount == m_effect->m_fingerCount) {
+            m_effect->prewarm();
+        }
+    }
+    void holdGestureEnd(PointerHoldGestureEndEvent *) override
+    {
+        holdFinished();
+    }
+    void holdGestureCancelled(PointerHoldGestureCancelEvent *) override
+    {
+        holdFinished();
+    }
+    void swipeGestureBegin(PointerSwipeGestureBeginEvent *event) override
+    {
+        m_effect->onSwipeBegin(event->fingerCount);
+    }
+    void swipeGestureUpdate(PointerSwipeGestureUpdateEvent *event) override
+    {
+        m_effect->onSwipeMove(event->delta);
+    }
+    void swipeGestureEnd(PointerSwipeGestureEndEvent *) override
+    {
+        m_effect->onSwipeFinish();
+    }
+    void swipeGestureCancelled(PointerSwipeGestureCancelEvent *) override
+    {
+        m_effect->onSwipeFinish();
+    }
+    void pointerButton(PointerButtonEvent *) override
+    {
+        m_effect->dropPrewarm();
+    }
+    void pointerAxis(PointerAxisEvent *) override
+    {
+        m_effect->dropPrewarm();
+    }
+    void keyboardKey(KeyboardKeyEvent *) override
+    {
+        m_effect->dropPrewarm();
+    }
+    void pinchGestureBegin(PointerPinchGestureBeginEvent *) override
+    {
+        m_effect->dropPrewarm();
+    }
+
+private:
+    void holdFinished()
+    {
+        // Fingers that start moving end the hold just before the swipe begins; give it a moment.
+        if (m_effect->m_prewarmed && !m_effect->m_watchingSwipe) {
+            m_effect->m_prewarmTimer->start(100);
+        }
+    }
+
+    TrackpadExposeEffect *m_effect;
+};
+
 TrackpadExposeEffect::TrackpadExposeEffect()
     : m_shutdownTimer(new QTimer(this))
     , m_upAction(new QAction(this))
     , m_downAction(new QAction(this))
     , m_toggleAction(new QAction(this))
+    , m_prewarmTimer(new QTimer(this))
 {
+    m_prewarmTimer->setSingleShot(true);
+    connect(m_prewarmTimer, &QTimer::timeout, this, &TrackpadExposeEffect::dropPrewarm);
     m_shutdownTimer->setSingleShot(true);
     connect(m_shutdownTimer, &QTimer::timeout, this, &TrackpadExposeEffect::realDeactivate);
     connect(effects, &EffectsHandler::screenAboutToLock, this, &TrackpadExposeEffect::realDeactivate);
@@ -54,6 +130,14 @@ TrackpadExposeEffect::TrackpadExposeEffect()
     effects->registerTouchpadSwipeShortcut(SwipeDirection::Down, m_fingerCount, m_downAction, [this](qreal progress) {
         onDownProgress(progress);
     });
+
+    m_fingerWatch = std::make_unique<FingerWatch>(this);
+    input()->installInputEventSpy(m_fingerWatch.get());
+}
+
+TrackpadExposeEffect::~TrackpadExposeEffect()
+{
+    input()->uninstallInputEventSpy(m_fingerWatch.get());
 }
 
 int TrackpadExposeEffect::animationDuration() const
@@ -64,6 +148,16 @@ int TrackpadExposeEffect::animationDuration() const
 qreal TrackpadExposeEffect::maxSpeed() const
 {
     return m_maxSpeed;
+}
+
+qreal TrackpadExposeEffect::releaseSpeed() const
+{
+    return m_releaseSpeed;
+}
+
+bool TrackpadExposeEffect::isPrewarming() const
+{
+    return m_prewarmed && m_status == Status::Inactive;
 }
 
 bool TrackpadExposeEffect::ignoreMinimized() const
@@ -87,6 +181,11 @@ void TrackpadExposeEffect::reconfigure(ReconfigureFlags)
     if (m_maxSpeed != maxSpeed) {
         m_maxSpeed = maxSpeed;
         Q_EMIT maxSpeedChanged();
+    }
+    const qreal releaseSpeed = std::max(0.0, group.readEntry("ReleaseSpeed", 12.0));
+    if (m_releaseSpeed != releaseSpeed) {
+        m_releaseSpeed = releaseSpeed;
+        Q_EMIT releaseSpeedChanged();
     }
 
     const int duration = int(animationTime(150ms).count());
@@ -135,6 +234,9 @@ void TrackpadExposeEffect::onUpProgress(qreal progress)
     if (m_status == Status::Inactive || m_status == Status::Activating) {
         m_swipe.record(progress);
         partialActivate(progress);
+        if (progress >= 1 && m_endDistance <= 0 && m_swipeDelta.y() < 0) {
+            m_endDistance = -m_swipeDelta.y();
+        }
     }
 }
 
@@ -216,6 +318,11 @@ void TrackpadExposeEffect::partialActivate(qreal factor)
         return;
     }
 
+    if (m_prewarmed) {
+        m_prewarmed = false;
+        m_prewarmTimer->stop();
+    }
+
     // A new swipe can start while the previous close animation is still running.
     if (m_shutdownTimer->isActive()) {
         m_shutdownTimer->stop();
@@ -236,6 +343,97 @@ void TrackpadExposeEffect::partialActivate(qreal factor)
     setRunning(true);
 }
 
+void TrackpadExposeEffect::prewarm()
+{
+    // Any fullscreen effect makes KWin leave show desktop, so a view built then would bring the
+    // windows back under resting fingers.
+    if (m_prewarmed || isRunning() || m_status != Status::Inactive || effects->isScreenLocked()
+        || effects->hasActiveFullScreenEffect() || workspace()->showingDesktop()) {
+        return;
+    }
+    // At factor 0 the view looks like the desktop itself, so building it early shows nothing.
+    setPartialActivationFactor(0);
+    setGestureInProgress(true);
+    m_searchText = QString();
+    setRunning(true);
+    if (!isRunning()) {
+        setGestureInProgress(false);
+        return;
+    }
+    m_prewarmed = true;
+    // Fingers resting for a long time without a swipe.
+    m_prewarmTimer->start(3000);
+}
+
+void TrackpadExposeEffect::dropPrewarm()
+{
+    if (!m_prewarmed) {
+        return;
+    }
+    m_prewarmed = false;
+    m_prewarmTimer->stop();
+    if (m_status != Status::Inactive) {
+        return;
+    }
+    setRunning(false);
+    setGestureInProgress(false);
+}
+
+void TrackpadExposeEffect::onSwipeBegin(int fingerCount)
+{
+    m_prewarmTimer->stop();
+    m_watchingSwipe = fingerCount == m_fingerCount;
+    m_swipeDelta = QPointF();
+    m_swipeAxisLocked = false;
+    m_endDistance = 0;
+    setOvershoot(0);
+    if (!m_watchingSwipe) {
+        dropPrewarm();
+    }
+}
+
+void TrackpadExposeEffect::onSwipeMove(const QPointF &delta)
+{
+    if (!m_watchingSwipe) {
+        return;
+    }
+    // The same direction rule as KWin's gesture recognizer, which runs right after this.
+    m_swipeDelta += delta;
+    if (!m_swipeAxisLocked) {
+        m_swipeVertical = std::abs(m_swipeDelta.y()) > std::abs(m_swipeDelta.x());
+        m_swipeAxisLocked = std::abs(m_swipeDelta.x()) >= 5 || std::abs(m_swipeDelta.y()) >= 5;
+    }
+    if (m_prewarmed && (!m_swipeVertical || m_swipeDelta.y() >= 0)) {
+        dropPrewarm();
+    }
+    // KWin stops the progress at 1; past that, how much further the fingers went, for a rubber band.
+    if (m_endDistance > 0 && m_status == Status::Activating) {
+        setOvershoot(std::max(0.0, -m_swipeDelta.y() - m_endDistance) / m_endDistance);
+    }
+}
+
+qreal TrackpadExposeEffect::overshoot() const
+{
+    return m_overshoot;
+}
+
+void TrackpadExposeEffect::setOvershoot(qreal overshoot)
+{
+    if (m_overshoot != overshoot) {
+        m_overshoot = overshoot;
+        Q_EMIT overshootChanged();
+    }
+}
+
+void TrackpadExposeEffect::onSwipeFinish()
+{
+    m_watchingSwipe = false;
+    m_endDistance = 0;
+    setOvershoot(0);
+    // A swipe up that took the view over has already cleared m_prewarmed.
+    dropPrewarm();
+}
+
 void TrackpadExposeEffect::partialDeactivate(qreal factor)
 {
     m_status = Status::Deactivating;
@@ -252,8 +450,8 @@ void TrackpadExposeEffect::deactivate(int timeout)
             QMetaObject::invokeMethod(view->rootItem(), "stop");
         }
     }
-    // A capped speed can make the close animation outlast the timeout; closeFinished() ends it sooner.
-    m_shutdownTimer->start(m_maxSpeed > 0 ? std::max(timeout, int(3000 / m_maxSpeed)) : timeout);
+    // The view ends the close through closeFinished(); the bounce outlasts the animation time.
+    m_shutdownTimer->start(std::max(timeout, 1000));
     // While closing, an upward swipe reopens the view instead of waiting for the timer.
     m_status = Status::Inactive;
 

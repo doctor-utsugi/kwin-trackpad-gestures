@@ -9,6 +9,7 @@
 #include "core/rendertarget.h"
 #include "core/renderviewport.h"
 #include "effect/effecthandler.h"
+#include "prewarm.h"
 #include "effect/effectwindow.h"
 #include "input.h"
 #include "input_event.h"
@@ -403,7 +404,7 @@ void ActivitySlideEffect::holdWindowsVisible()
 
 void ActivitySlideEffect::onSwipeProgress(int fingerDirection, qreal progress)
 {
-    if (effects->isScreenLocked() || effects->hasActiveFullScreenEffect()) {
+    if (effects->isScreenLocked() || otherEffectHoldsScreen()) {
         return;
     }
 
@@ -487,7 +488,7 @@ void ActivitySlideEffect::onActivityAboutToChange()
     if (!m_holdDesktop && !effects->isScreenLocked()) {
         captureDesktop(m_currentActivity);
     }
-    if (m_state != State::Idle || effects->isScreenLocked() || effects->hasActiveFullScreenEffect()) {
+    if (m_state != State::Idle || effects->isScreenLocked() || otherEffectHoldsScreen()) {
         return;
     }
     m_fromActivity = m_currentActivity;

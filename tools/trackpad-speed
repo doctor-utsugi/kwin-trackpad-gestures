@@ -1,43 +1,71 @@
 #!/usr/bin/env bash
-# Sets how fast the expose and show desktop effects may chase the fingers during a swipe,
-# and applies it to the running session at once.
-#   trackpad-speed        ask for values in a loop, to try several in a row
-#   trackpad-speed 5      set 5 full movements per second
-#   trackpad-speed 0      no limit: the effects follow the fingers raw
+# Sets how fast the expose and show desktop effects move, and applies it to the running session at once.
+# Two speeds, in full movements per second:
+#   follow   while the fingers are on the touchpad (MaxSpeed)
+#   release  the animation after they lift (ReleaseSpeed)
+#   trackpad-speed              ask for values in a loop, to try several in a row
+#   trackpad-speed 6            set the follow speed
+#   trackpad-speed 6 12         set both
+#   trackpad-speed release 12   set the release speed only
+# 0 removes that limit.
 set -euo pipefail
 
 effects=(trackpadexpose trackpadshowdesktop)
 qdbus=$(command -v qdbus6 || command -v qdbus)
 
-current() {
-    kreadconfig6 --file kwinrc --group Effect-trackpadexpose --key MaxSpeed --default 6
+read_key() {
+    kreadconfig6 --file kwinrc --group Effect-trackpadexpose --key "$1" --default "$2"
 }
 
-apply() {
-    local speed=$1
+describe() {
+    local name=$1 speed=$2
+    if [[ $speed == 0 ]]; then
+        echo "$name: no limit."
+    else
+        echo "$name $speed: from closed to open in about $(awk "BEGIN { printf \"%.0f\", ${3} / $speed }") ms at least."
+    fi
+}
+
+show() {
+    describe "Follow" "$(read_key MaxSpeed 6)" 1000
+    describe "Release" "$(read_key ReleaseSpeed 12)" 3000
+}
+
+set_key() {
+    local key=$1 speed=$2
     if ! [[ $speed =~ ^[0-9]+([.][0-9]+)?$ ]]; then
         echo "Not a number: $speed" >&2
         return 1
     fi
     for e in "${effects[@]}"; do
-        kwriteconfig6 --file kwinrc --group "Effect-$e" --key MaxSpeed "$speed"
+        kwriteconfig6 --file kwinrc --group "Effect-$e" --key "$key" "$speed"
+    done
+}
+
+apply() {
+    case $# in
+        1) set_key MaxSpeed "$1" ;;
+        2) if [[ $1 == release || $1 == r ]]; then
+               set_key ReleaseSpeed "$2"
+           else
+               set_key MaxSpeed "$1" && set_key ReleaseSpeed "$2"
+           fi ;;
+        *) echo "Give one or two numbers, or: release N" >&2; return 1 ;;
+    esac || return 1
+    for e in "${effects[@]}"; do
         "$qdbus" org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect "$e"
     done
-    if [[ $speed == 0 ]]; then
-        echo "No limit: the effects follow the fingers raw."
-    else
-        echo "Top speed $speed: a flick from closed to open takes about $(awk "BEGIN { printf \"%.0f\", 3000 / $speed }") ms."
-    fi
+    show
 }
 
 if [[ $# -gt 0 ]]; then
-    apply "$1"
+    apply "$@"
     exit
 fi
 
-echo "Top speed now: $(current) full movements per second (default 6; 0 = no limit)."
-echo "Type a value and try a swipe; Enter on its own or q quits."
-while read -rp "speed> " speed; do
-    [[ -z $speed || $speed == q ]] && break
-    apply "$speed" || true
+show
+echo "Type: a follow speed (6), both (6 12), or the release speed only (r 12). Enter on its own or q quits."
+while read -rp "speed> " -a args; do
+    [[ ${#args[@]} -eq 0 || ${args[0]} == q ]] && break
+    apply "${args[@]}" || true
 done
