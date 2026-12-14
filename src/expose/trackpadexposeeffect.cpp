@@ -188,7 +188,8 @@ void TrackpadExposeEffect::reconfigure(ReconfigureFlags)
         Q_EMIT releaseSpeedChanged();
     }
 
-    const int duration = int(animationTime(150ms).count());
+    // Long enough that the ease-out at the end can be seen.
+    const int duration = int(animationTime(350ms).count());
     if (m_animationDuration != duration) {
         m_animationDuration = duration;
         Q_EMIT animationDurationChanged();
@@ -450,7 +451,7 @@ void TrackpadExposeEffect::deactivate(int timeout)
             QMetaObject::invokeMethod(view->rootItem(), "stop");
         }
     }
-    // The view ends the close through closeFinished(); the bounce outlasts the animation time.
+    // The view ends the close through closeFinished(); the timer is only a fallback.
     m_shutdownTimer->start(std::max(timeout, 1000));
     // While closing, an upward swipe reopens the view instead of waiting for the timer.
     m_status = Status::Inactive;

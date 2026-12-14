@@ -42,23 +42,13 @@ Item {
         }
     }
 
-    // capped: after a swipe, which keeps going with the fingers' momentum and slows into place, under
-    // releaseSpeed. A click, Esc or a shortcut eases in and out instead.
+    // capped: after a swipe; a click, Esc or a shortcut. Both ease out along a sine.
     function settle(capped) {
         fingerFollow.stop();
         progressAnimation.stop();
         const target = organized ? 1 : 0;
-        let duration = container.effect.animationDuration;
-        if (capped) {
-            progressAnimation.easing.type = Easing.OutCubic;
-            // OutCubic starts at three times its average speed; stretch it so that peak stays under releaseSpeed.
-            if (container.effect.releaseSpeed > 0) {
-                duration = Math.max(duration, 3000 * Math.abs(target - progress) / container.effect.releaseSpeed);
-            }
-        } else {
-            progressAnimation.easing.type = Easing.InOutCubic;
-        }
-        progressAnimation.duration = duration;
+        // Shorter when the fingers already did part of the way, but never so short the ease-out can't be seen.
+        progressAnimation.duration = container.effect.animationDuration * Math.max(0.5, Math.abs(target - progress));
         progressAnimation.from = progress;
         progressAnimation.to = target;
         progressAnimation.start();
@@ -102,7 +92,7 @@ Item {
         id: progressAnimation
         target: container
         property: "progress"
-        easing.type: Easing.OutCubic
+        easing.type: Easing.OutSine
         onFinished: {
             if (!container.organized) {
                 container.effect.closeFinished();
