@@ -27,62 +27,36 @@ Item {
     property real progress: 0
     // Where the fingers are during a swipe; progress chases it at a capped speed.
     property real fingerTarget: 0
-    // A swipe and its release drive a spring: progress has its own velocity, so it never stops dead
-    // and a release carries on with the speed the fingers had.
-    property real springTarget: 0
-    property real velocity: 0
-    property real fingerVelocity: 0
-    property real lastFinger: 0
-    property bool released: false
-    // Closing by picking a window (or Esc) overshoots a little, so the chosen window grows just past its
-    // size and settles back. A swipe down still lands without a bounce.
-    property bool bounceClose: false
     // The search field is built once the swipe ends; building it as the swipe starts stalls KWin.
     property bool searchReady: false
 
     function follow(factor) {
         progressAnimation.stop();
-        fingerTarget = factor;
-        bounceClose = false;
-        if (!spring.running) {
-            lastFinger = factor;
-            fingerVelocity = 0;
-            velocity = 0;
-            released = false;
-            spring.start();
+        fingerTarget = Math.max(0, Math.min(1, factor));
+        if (effect.maxSpeed > 0) {
+            if (!fingerFollow.running) {
+                fingerFollow.start();
+            }
+        } else {
+            progress = fingerTarget;
         }
     }
 
-    // capped: the speed limit only applies after a swipe; a click, Esc or a shortcut stays fast.
+    // capped: after a swipe, which keeps going with the fingers' momentum and slows into place, under
+    // releaseSpeed. A click, Esc or a shortcut eases in and out instead.
     function settle(capped) {
-        const target = organized ? 1 : 0;
-        bounceClose = !capped && target === 0;
-        if (bounceClose) {
-            progressAnimation.stop();
-            springTarget = 0;
-            released = true;
-            if (!spring.running) {
-                velocity = 0;
-                spring.start();
-            }
-            return;
-        }
-        if (capped) {
-            // After a swipe the spring settles it, keeping the speed the fingers left it with.
-            progressAnimation.stop();
-            springTarget = target;
-            released = true;
-            if (!spring.running) {
-                spring.start();
-            }
-            return;
-        }
-        spring.stop();
+        fingerFollow.stop();
         progressAnimation.stop();
-        // OutCubic starts at three times its average speed; stretch it so that peak stays under releaseSpeed.
+        const target = organized ? 1 : 0;
         let duration = container.effect.animationDuration;
-        if (capped && container.effect.releaseSpeed > 0) {
-            duration = Math.max(duration, 3000 * Math.abs(target - progress) / container.effect.releaseSpeed);
+        if (capped) {
+            progressAnimation.easing.type = Easing.OutCubic;
+            // OutCubic starts at three times its average speed; stretch it so that peak stays under releaseSpeed.
+            if (container.effect.releaseSpeed > 0) {
+                duration = Math.max(duration, 3000 * Math.abs(target - progress) / container.effect.releaseSpeed);
+            }
+        } else {
+            progressAnimation.easing.type = Easing.InOutCubic;
         }
         progressAnimation.duration = duration;
         progressAnimation.from = progress;
@@ -108,53 +82,18 @@ Item {
         settle(effect.gestureInProgress);
     }
 
-    // Spring that follows the fingers (position and speed) during a swipe, then settles on release.
+    // During a swipe the view chases the fingers at a capped speed, so a fast flick glides instead of jumping.
     FrameAnimation {
-        id: spring
+        id: fingerFollow
         onTriggered: {
             const dt = Math.min(frameTime, 0.05);
-            if (!container.released) {
-                // Smoothed finger speed: feeding it to the spring keeps the view on the fingers without lag.
-                const raw = (container.fingerTarget - container.lastFinger) / Math.max(dt, 0.001);
-                container.lastFinger = container.fingerTarget;
-                container.fingerVelocity += (raw - container.fingerVelocity) * (1 - Math.exp(-dt / 0.03));
-                // Past the end the view stretches a little, with resistance, and springs back on release.
-                container.springTarget = container.fingerTarget + 0.06 * (1 - Math.exp(-3 * container.effect.overshoot));
-            }
-            // Tracking: stiff and almost critically damped. Release: softer, with a small bounce.
-            const omega = container.bounceClose ? 23 : (container.released ? 26 : 50);
-            // Closing is critically damped so it eases into the desktop instead of hitting it.
-            const zeta = container.bounceClose ? 0.78 : (!container.released ? 0.95 : (container.springTarget > 0 ? 0.62 : 1.0));
-            // At either end the fingers can keep moving but the target can't, so their speed no longer counts.
-            const atEnd = container.fingerTarget <= 0 || container.fingerTarget >= 1;
-            const targetVelocity = container.released || atEnd ? 0 : container.fingerVelocity;
-            const cap = container.effect.maxSpeed > 0 ? container.effect.maxSpeed : 1000;
-            let x = container.progress;
-            let v = container.velocity;
-            const n = Math.ceil(dt / 0.004);
-            const h = dt / n;
-            for (let i = 0; i < n; i++) {
-                const a = omega * omega * (container.springTarget - x) + 2 * zeta * omega * (targetVelocity - v);
-                v = Math.max(-cap, Math.min(cap, v + a * h));
-                x += v * h;
-            }
-            if (container.released) {
-                // Closing ends at the desktop as it is; going past it would move windows off their places.
-                if (container.springTarget === 0 && x <= 0 && !container.bounceClose) {
-                    x = 0;
-                    v = 0;
-                }
-            }
-            x = Math.max(-0.08, Math.min(1.08, x));
-            container.velocity = v;
-            container.progress = x;
-            // Ends once the rest of the bounce would be invisible: the chosen window takes input only after this.
-            if (container.released && Math.abs(container.springTarget - x) < 0.003 && Math.abs(v) < 0.05) {
-                container.progress = container.springTarget;
+            const cap = container.effect.maxSpeed * dt;
+            const diff = container.fingerTarget - container.progress;
+            const step = diff * (1 - Math.exp(-dt / 0.035));
+            container.progress += Math.max(-cap, Math.min(cap, step));
+            if (Math.abs(container.fingerTarget - container.progress) < 0.001) {
+                container.progress = container.fingerTarget;
                 stop();
-                if (!container.organized) {
-                    container.effect.closeFinished();
-                }
             }
         }
     }

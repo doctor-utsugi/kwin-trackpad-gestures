@@ -25,9 +25,10 @@ open closes it the same way. The built-in Present Windows (Ctrl+F9) still works
 from the keyboard and mouse; this effect only handles the touchpad. Its code is
 a fork of KWin's own `windowview` effect.
 
-The view moves on a spring: it keeps its speed when you lift your fingers, gives
-a little past the end if you keep pushing, and bounces back gently. Picking a
-window or pressing Esc closes it with a small bounce too. Building the view
+The view follows the fingers and stops at either end, with no bounce. When you
+lift them it carries on and slows into place; picking a window, pressing Esc or
+the shortcut opens and closes it with an animation that speeds up and slows down
+smoothly. Building the view
 stalls KWin for about 100 ms, so it starts while three fingers rest on the
 touchpad, before they move, and is dropped if the swipe goes any other way.
 
@@ -173,9 +174,8 @@ PreloadDesktops=true
 - `DistanceThreshold` is the fraction of a full movement needed to complete it.
 - `MaxSpeed` caps how fast the expose and show desktop movements chase the fingers, in
   full movements per second, so a fast flick glides instead of jumping. 0 means no limit.
-- `ReleaseSpeed` caps the show desktop animation after the fingers lift, in the same
-  units. Meta+D or the panel button always runs at the normal speed. Exposé ignores it:
-  its spring is only held to `MaxSpeed`.
+- `ReleaseSpeed` caps the show desktop and Exposé animations after the fingers lift, in
+  the same units. Meta+D, the panel button, a click or Esc always run at the normal speed.
 - `trackpad-speed` sets both and applies them at once: `trackpad-speed 6 12`, or with no
   argument it asks for values in a loop, to try several in a row.
 - `FlickVelocity` is how many full movements per second count as a flick.
