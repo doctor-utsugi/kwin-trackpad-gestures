@@ -25,6 +25,9 @@ open closes it the same way. The built-in Present Windows (Ctrl+F9) still works
 from the keyboard and mouse; this effect only handles the touchpad. Its code is
 a fork of KWin's own `windowview` effect.
 
+A middle click, or a two-finger click or tap on the touchpad, closes the window
+under the pointer. There is no search field.
+
 The view follows the fingers and stops at either end, with no bounce. Opening
 and closing, whether you lift the fingers, pick a window, press Esc or use the
 shortcut, ease out along a sine: an even pace that slows down smoothly

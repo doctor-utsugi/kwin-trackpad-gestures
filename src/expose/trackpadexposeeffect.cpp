@@ -297,7 +297,6 @@ void TrackpadExposeEffect::activate()
     setGestureInProgress(false);
     setPartialActivationFactor(1);
 
-    m_searchText = QString();
     setRunning(true);
 }
 
@@ -340,7 +339,6 @@ void TrackpadExposeEffect::partialActivate(qreal factor)
     setPartialActivationFactor(factor);
     setGestureInProgress(true);
 
-    m_searchText = QString();
     setRunning(true);
 }
 
@@ -355,7 +353,6 @@ void TrackpadExposeEffect::prewarm()
     // At factor 0 the view looks like the desktop itself, so building it early shows nothing.
     setPartialActivationFactor(0);
     setGestureInProgress(true);
-    m_searchText = QString();
     setRunning(true);
     if (!isRunning()) {
         setGestureInProgress(false);

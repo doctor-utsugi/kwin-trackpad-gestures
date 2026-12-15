@@ -27,8 +27,6 @@ Item {
     property real progress: 0
     // Where the fingers are during a swipe; progress chases it at a capped speed.
     property real fingerTarget: 0
-    // The search field is built once the swipe ends; building it as the swipe starts stalls KWin.
-    property bool searchReady: false
 
     function follow(factor) {
         progressAnimation.stop();
@@ -55,9 +53,6 @@ Item {
     }
 
     function start() {
-        if (!effect.gestureInProgress) {
-            searchReady = true;
-        }
         animationEnabled = true;
         organized = true;
         if (effect.gestureInProgress) {
@@ -111,7 +106,6 @@ Item {
             if (container.effect.gestureInProgress) {
                 container.follow(container.effect.partialActivationFactor);
             } else {
-                container.searchReady = true;
                 container.settle(true);
             }
         }
@@ -120,7 +114,6 @@ Item {
     Keys.onEscapePressed: effect.deactivate(container.effect.animationDuration);
 
     Keys.priority: Keys.AfterItem
-    Keys.forwardTo: searchLoader.item ? [searchLoader.item] : []
     Keys.onLeftPressed: {
         let view = effect.getView(Qt.LeftEdge)
         if (view) {
@@ -185,63 +178,13 @@ Item {
 
         sourceComponent: PlasmaExtras.PlaceholderMessage {
             iconName: "edit-none"
-            text: effect.searchText.length > 0 ? i18nd("kwin", "No Matches") : i18nd("kwin", "No Windows")
+            text: i18nd("kwin", "No Windows")
         }
     }
 
     ColumnLayout {
         width: targetScreen.geometry.width
         height: targetScreen.geometry.height
-        Loader {
-            id: searchLoader
-            Layout.alignment: Qt.AlignCenter
-            Layout.topMargin: Kirigami.Units.gridUnit
-            Layout.preferredWidth: Math.min(parent.width, 20 * Kirigami.Units.gridUnit)
-            // Holds the field's height (30 px at the default 18 px grid unit) so the windows don't shift when it appears.
-            Layout.preferredHeight: item ? item.implicitHeight : Math.round(Kirigami.Units.gridUnit * 5 / 3)
-            active: container.searchReady
-            sourceComponent: PlasmaExtras.SearchField {
-                focus: false
-
-                // Don't confuse users into thinking it's a full search
-                placeholderText: i18nd("kwin", "Filter windows…")
-
-                opacity: container.progress
-
-                // We can't use activeFocus because is not reliable on qml effects
-                text: effect.searchText
-                // not onTextEdited so that the UI always stays in sync
-                onTextChanged: {
-                    effect.searchText = text;
-                    heap.resetSelected();
-                    heap.selectNextItem(WindowHeap.Direction.Down);
-                }
-                Keys.priority: Keys.AfterItem
-                Keys.forwardTo: heap
-                Keys.onPressed: {
-                    switch (event.key) {
-                    case Qt.Key_Down:
-                        heap.forceActiveFocus();
-                        break;
-                    case Qt.Key_Return:
-                    case Qt.Key_Enter:
-                        heap.forceActiveFocus();
-                        if (heap.count === 1) {
-                            heap.activateIndex(0);
-                        }
-                        break;
-                    default:
-                        break;
-                    }
-                }
-                Keys.onEnterPressed: {
-                    heap.forceActiveFocus();
-                    if (heap.count === 1) {
-                        heap.activateCurrentClient();
-                    }
-                }
-            }
-        }
         WindowHeap {
             id: heap
             Layout.fillWidth: true
@@ -257,7 +200,6 @@ Item {
                 desktop: KWinComponents.Workspace.currentDesktop
                 screenName: targetScreen.name
                 windowModel: stackModel
-                filter: effect.searchText
                 minimizedWindows: !effect.ignoreMinimized
                 windowType: ~KWinComponents.WindowFilterModel.Dock &
                             ~KWinComponents.WindowFilterModel.Desktop &
@@ -276,7 +218,8 @@ Item {
 
                 TapHandler {
                     acceptedPointerTypes: PointerDevice.Generic | PointerDevice.Pen
-                    acceptedButtons: Qt.MiddleButton
+                    // Right is a two-finger click or tap on the touchpad.
+                    acceptedButtons: Qt.MiddleButton | Qt.RightButton
                     // Close on press, so a moving pointer can't turn the click into a cancelled drag.
                     gesturePolicy: TapHandler.WithinBounds
                     onPressedChanged: if (pressed) window.closeWindow();

@@ -38,7 +38,6 @@ class TrackpadExposeEffect : public QuickSceneEffect
     Q_PROPERTY(bool gestureInProgress READ gestureInProgress NOTIFY gestureInProgressChanged)
     // How far past the end the fingers went, in units of the full swipe.
     Q_PROPERTY(qreal overshoot READ overshoot NOTIFY overshootChanged)
-    Q_PROPERTY(QString searchText MEMBER m_searchText NOTIFY searchTextChanged)
     Q_PROPERTY(QList<QUuid> selectedIds MEMBER m_windowIds NOTIFY selectedIdsChanged)
 
 public:
@@ -81,7 +80,6 @@ Q_SIGNALS:
     void partialActivationFactorChanged();
     void gestureInProgressChanged();
     void overshootChanged();
-    void searchTextChanged();
     void selectedIdsChanged();
 
 private:
@@ -114,7 +112,6 @@ private:
     QAction *m_downAction;
     QAction *m_toggleAction;
     QList<QUuid> m_windowIds;
-    QString m_searchText;
     Status m_status = Status::Inactive;
     qreal m_partialActivationFactor = 0;
     bool m_gestureInProgress = false;
