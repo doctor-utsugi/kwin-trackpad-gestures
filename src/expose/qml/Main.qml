@@ -217,7 +217,8 @@ Item {
                 onDownGestureTriggered: window.closeWindow()
 
                 TapHandler {
-                    acceptedPointerTypes: PointerDevice.Generic | PointerDevice.Pen
+                    // By device, not pointer type: Qt reports touchpad clicks as a finger.
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus
                     // Right is a two-finger click or tap on the touchpad.
                     acceptedButtons: Qt.MiddleButton | Qt.RightButton
                     // Close on press, so a moving pointer can't turn the click into a cancelled drag.
