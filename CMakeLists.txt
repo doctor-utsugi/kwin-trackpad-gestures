@@ -17,6 +17,10 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Quick DBus Widgets)
 find_package(KF6 REQUIRED COMPONENTS Config CoreAddons GlobalAccel I18n)
 find_package(KWin REQUIRED)
+string(REPLACE "." ";" kwin_version_parts "${KWin_VERSION}")
+list(GET kwin_version_parts 0 kwin_major)
+list(GET kwin_version_parts 1 kwin_minor)
+math(EXPR KWIN_VERSION_NUMBER "(${kwin_major} << 16) | (${kwin_minor} << 8)" OUTPUT_FORMAT HEXADECIMAL)
 
 function(add_trackpad_effect name dir)
     set(sources ${ARGN})
@@ -28,6 +32,8 @@ function(add_trackpad_effect name dir)
         INSTALL_NAMESPACE "kwin/effects/plugins")
     target_include_directories(${name} PRIVATE src)
     target_compile_definitions(${name} PRIVATE -DTRANSLATION_DOMAIN=\"kwin\")
+    # KWIN_VERSION_NUMBER for kwincompat.h, from the KWin found at build time.
+    target_compile_definitions(${name} PRIVATE KWIN_VERSION_NUMBER=${KWIN_VERSION_NUMBER})
     set_target_properties(${name} PROPERTIES AUTORCC ON)
     target_link_libraries(${name} PRIVATE
         KWin::kwin

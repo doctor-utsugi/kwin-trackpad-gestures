@@ -7,6 +7,7 @@
 #pragma once
 
 #include "effect/effect.h"
+#include "kwincompat.h"
 #include "effect/effectwindow.h"
 #include "swipetracker.h"
 
@@ -101,9 +102,9 @@ public:
     int requestedEffectChainPosition() const override;
     bool isActive() const override;
 
-    void prePaintScreen(ScreenPrePaintData &data) override;
+    void prePaintScreen(ScreenPrePaintData &data TPX_PRESENT_TIME_PARAM) override;
     void paintScreen(const RenderTarget &renderTarget, const RenderViewport &viewport, int mask, const Region &deviceRegion, LogicalOutput *screen) override;
-    void prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data) override;
+    void prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data TPX_PRESENT_TIME_PARAM) override;
     void paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data) override;
 
     // Raw touchpad swipe events, fed by SwipeSpy.

@@ -100,7 +100,7 @@ void TrackpadShowDesktopEffect::reconfigure(ReconfigureFlags)
     m_flickVelocity = group.readEntry("FlickVelocity", 1.0);
     m_maxSpeed = std::max(0.0, group.readEntry("MaxSpeed", 6.0));
     m_releaseSpeed = std::max(0.0, group.readEntry("ReleaseSpeed", 12.0));
-    m_animationDuration = int(animationTime(150ms).count());
+    m_animationDuration = TPX_MS(animationTime(150ms));
 }
 
 int TrackpadShowDesktopEffect::requestedEffectChainPosition() const
@@ -261,7 +261,7 @@ void TrackpadShowDesktopEffect::finish()
     effects->addRepaintFull();
 }
 
-void TrackpadShowDesktopEffect::prePaintScreen(ScreenPrePaintData &data)
+void TrackpadShowDesktopEffect::prePaintScreen(ScreenPrePaintData &data TPX_PRESENT_TIME_PARAM)
 {
     if (m_state != State::Idle) {
         data.mask |= PAINT_SCREEN_WITH_TRANSFORMED_WINDOWS;
@@ -280,15 +280,15 @@ void TrackpadShowDesktopEffect::prePaintScreen(ScreenPrePaintData &data)
             m_progress = m_gestureTarget;
         }
     }
-    effects->prePaintScreen(data);
+    effects->prePaintScreen(data TPX_PRESENT_TIME_ARG);
 }
 
-void TrackpadShowDesktopEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data)
+void TrackpadShowDesktopEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data TPX_PRESENT_TIME_PARAM)
 {
     if (m_windows.contains(w)) {
         data.setTransformed();
     }
-    effects->prePaintWindow(view, w, data);
+    effects->prePaintWindow(view, w, data TPX_PRESENT_TIME_ARG);
 }
 
 void TrackpadShowDesktopEffect::paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data)

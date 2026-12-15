@@ -248,8 +248,8 @@ void ActivitySlideEffect::reconfigure(ReconfigureFlags)
     m_flickVelocity = group.readEntry("FlickVelocity", 1.5);
     m_naturalSwipe = group.readEntry("NaturalSwipe", true);
     m_preloadDesktops = group.readEntry("PreloadDesktops", true);
-    m_animationDuration = int(animationTime(300ms).count());
-    m_fadeAnimation->setDuration(int(animationTime(150ms).count()));
+    m_animationDuration = TPX_MS(animationTime(300ms));
+    m_fadeAnimation->setDuration(TPX_MS(animationTime(150ms)));
 }
 
 int ActivitySlideEffect::requestedEffectChainPosition() const
@@ -747,12 +747,12 @@ qreal ActivitySlideEffect::offsetOf(Side side, LogicalOutput *screen) const
     }
 }
 
-void ActivitySlideEffect::prePaintScreen(ScreenPrePaintData &data)
+void ActivitySlideEffect::prePaintScreen(ScreenPrePaintData &data TPX_PRESENT_TIME_PARAM)
 {
     if (isActive() && m_capturing == Capture::None && m_state != State::Idle) {
         data.mask |= PAINT_SCREEN_WITH_TRANSFORMED_WINDOWS;
     }
-    effects->prePaintScreen(data);
+    effects->prePaintScreen(data TPX_PRESENT_TIME_ARG);
 }
 
 void ActivitySlideEffect::paintScreen(const RenderTarget &renderTarget, const RenderViewport &viewport, int mask, const Region &deviceRegion, LogicalOutput *screen)
@@ -779,7 +779,7 @@ void ActivitySlideEffect::paintScreen(const RenderTarget &renderTarget, const Re
     m_paintingScreen = nullptr;
 }
 
-void ActivitySlideEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data)
+void ActivitySlideEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data TPX_PRESENT_TIME_PARAM)
 {
     if (m_capturing == Capture::Desktop && !w->isDesktop()) {
         // Left out of the picture, so whatever they cover must still be painted.
@@ -792,7 +792,7 @@ void ActivitySlideEffect::prePaintWindow(RenderView *view, EffectWindow *w, Wind
         // It is painted last, so what lies under it must still be painted.
         data.setTranslucent();
     }
-    effects->prePaintWindow(view, w, data);
+    effects->prePaintWindow(view, w, data TPX_PRESENT_TIME_ARG);
 }
 
 void ActivitySlideEffect::paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data)

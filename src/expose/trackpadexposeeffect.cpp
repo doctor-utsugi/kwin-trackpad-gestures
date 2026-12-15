@@ -7,6 +7,7 @@
 
 #include "trackpadexposeeffect.h"
 #include "effect/effecthandler.h"
+#include "kwincompat.h"
 #include "input.h"
 #include "input_event.h"
 #include "input_event_spy.h"
@@ -189,7 +190,7 @@ void TrackpadExposeEffect::reconfigure(ReconfigureFlags)
     }
 
     // Long enough that the ease-out at the end can be seen.
-    const int duration = int(animationTime(350ms).count());
+    const int duration = TPX_MS(animationTime(350ms));
     if (m_animationDuration != duration) {
         m_animationDuration = duration;
         Q_EMIT animationDurationChanged();
