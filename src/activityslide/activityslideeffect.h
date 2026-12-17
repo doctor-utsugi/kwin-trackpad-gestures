@@ -103,9 +103,9 @@ public:
     bool isActive() const override;
 
     void prePaintScreen(ScreenPrePaintData &data TPX_PRESENT_TIME_PARAM) override;
-    void paintScreen(const RenderTarget &renderTarget, const RenderViewport &viewport, int mask, const Region &deviceRegion, LogicalOutput *screen) override;
+    TPX_PAINT_RESULT paintScreen(const RenderTarget &renderTarget, const RenderViewport &viewport, int mask, const Region &deviceRegion, LogicalOutput *screen) override;
     void prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data TPX_PRESENT_TIME_PARAM) override;
-    void paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data) override;
+    TPX_PAINT_RESULT paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data) override;
 
     // Raw touchpad swipe events, fed by SwipeSpy.
     void swipeBegin(int fingerCount);

@@ -362,7 +362,7 @@ ActivitySlideEffect::Snapshots ActivitySlideEffect::capture(Capture what)
         RenderTarget renderTarget(snapshot->framebuffer.get(), screen->blendingColor());
 
         WorkspaceScene *scene = effects->scene();
-        SceneView delegate(scene, screen, nullptr, nullptr);
+        SceneView delegate(scene, screen, nullptr, nullptr TPX_SCENEVIEW_EXTRA_ARGS);
         delegate.setViewport(screen->geometryF());
         delegate.setScale(screen->scale());
         // Since KWin 6.6.7 the view paints itself, and takes a region in device pixels.
@@ -755,11 +755,10 @@ void ActivitySlideEffect::prePaintScreen(ScreenPrePaintData &data TPX_PRESENT_TI
     effects->prePaintScreen(data TPX_PRESENT_TIME_ARG);
 }
 
-void ActivitySlideEffect::paintScreen(const RenderTarget &renderTarget, const RenderViewport &viewport, int mask, const Region &deviceRegion, LogicalOutput *screen)
+TPX_PAINT_RESULT ActivitySlideEffect::paintScreen(const RenderTarget &renderTarget, const RenderViewport &viewport, int mask, const Region &deviceRegion, LogicalOutput *screen)
 {
     if (!isActive() || m_capturing != Capture::None || m_state == State::Idle) {
-        effects->paintScreen(renderTarget, viewport, mask, deviceRegion, screen);
-        return;
+        TPX_PAINT(effects->paintScreen(renderTarget, viewport, mask, deviceRegion, screen));
     }
 
     // The slid scene leaves part of the screen uncovered; without this it shows the previous frame.
@@ -767,16 +766,17 @@ void ActivitySlideEffect::paintScreen(const RenderTarget &renderTarget, const Re
     glClear(GL_COLOR_BUFFER_BIT);
 
     m_paintingScreen = screen;
-    effects->paintScreen(renderTarget, viewport, mask, deviceRegion, screen);
+    (void)effects->paintScreen(renderTarget, viewport, mask, deviceRegion, screen);
     if (m_carried && m_carried->isOnCurrentActivity()) {
         WindowPaintData data;
-        effects->drawWindow(renderTarget, viewport, m_carried, PAINT_WINDOW_TRANSLUCENT | PAINT_WINDOW_TRANSFORMED, deviceRegion, data);
+        (void)effects->drawWindow(renderTarget, viewport, m_carried, PAINT_WINDOW_TRANSLUCENT | PAINT_WINDOW_TRANSFORMED, deviceRegion, data);
     }
     if (m_state == State::Preloading) {
         // The scene underneath is still painted, so Plasma keeps getting frames and redraws.
         drawImage(m_freeze, viewport, screen, 0, m_fade);
     }
     m_paintingScreen = nullptr;
+    TPX_PAINT_DONE;
 }
 
 void ActivitySlideEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data TPX_PRESENT_TIME_PARAM)
@@ -795,41 +795,39 @@ void ActivitySlideEffect::prePaintWindow(RenderView *view, EffectWindow *w, Wind
     effects->prePaintWindow(view, w, data TPX_PRESENT_TIME_ARG);
 }
 
-void ActivitySlideEffect::paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data)
+TPX_PAINT_RESULT ActivitySlideEffect::paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data)
 {
     if (m_capturing == Capture::Desktop) {
         if (w->isDesktop()) {
-            effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+            TPX_PAINT(effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data));
         }
-        return;
+        TPX_PAINT_DONE;
     }
     if (drawsIndicatorOn(w)) {
-        effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+        (void)effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
         drawIndicator(viewport, w);
-        return;
+        TPX_PAINT_DONE;
     }
     if (m_capturing == Capture::Everything || !isActive() || !m_paintingScreen || m_state == State::Idle || m_state == State::Preloading) {
-        effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
-        return;
+        TPX_PAINT(effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data));
     }
     if (w == m_carried) {
-        return;
+        TPX_PAINT_DONE;
     }
     if (w->isDesktop()) {
         paintDesktop(renderTarget, viewport, w, mask, deviceRegion, data);
-        return;
+        TPX_PAINT_DONE;
     }
     if (!slides(w)) {
-        effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
-        return;
+        TPX_PAINT(effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data));
     }
 
     const Side side = sideOf(w);
     if (side == Side::Neither) {
-        return;
+        TPX_PAINT_DONE;
     }
     data.translate(offsetOf(side, m_paintingScreen));
-    effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+    TPX_PAINT(effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data));
 }
 
 void ActivitySlideEffect::paintDesktop(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data)
@@ -848,7 +846,7 @@ void ActivitySlideEffect::paintDesktop(const RenderTarget &renderTarget, const R
         if (live && (!m_holdDesktop || !hasLook || m_state == State::Settling)) {
             WindowPaintData liveData = data;
             liveData.translate(offset);
-            effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, liveData);
+            (void)effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, liveData);
         }
         if (hasLook && (!live || m_holdDesktop)) {
             drawImage(look->second, viewport, m_paintingScreen, offset, live && m_state == State::Settling ? m_fade : 1);

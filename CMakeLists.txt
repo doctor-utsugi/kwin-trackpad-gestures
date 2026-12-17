@@ -22,6 +22,25 @@ list(GET kwin_version_parts 0 kwin_major)
 list(GET kwin_version_parts 1 kwin_minor)
 math(EXPR KWIN_VERSION_NUMBER "(${kwin_major} << 16) | (${kwin_minor} << 8)" OUTPUT_FORMAT HEXADECIMAL)
 
+# API changes detected from the installed headers rather than guessed from the version.
+get_target_property(kwin_include_dirs KWin::kwin INTERFACE_INCLUDE_DIRECTORIES)
+set(TPX_PAINT_RETURNS_BOOL 0)
+set(TPX_SCENEVIEW_RENDERDEVICE 0)
+foreach(dir ${kwin_include_dirs})
+    if(EXISTS "${dir}/effect/effect.h")
+        file(READ "${dir}/effect/effect.h" kwin_effect_h)
+        if(kwin_effect_h MATCHES "virtual bool paintWindow\\(")
+            set(TPX_PAINT_RETURNS_BOOL 1)
+        endif()
+    endif()
+    if(EXISTS "${dir}/scene/scene.h")
+        file(READ "${dir}/scene/scene.h" kwin_scene_h)
+        if(kwin_scene_h MATCHES "SceneView\\([^)]*RenderDevice")
+            set(TPX_SCENEVIEW_RENDERDEVICE 1)
+        endif()
+    endif()
+endforeach()
+
 function(add_trackpad_effect name dir)
     set(sources ${ARGN})
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${dir}/qml.qrc)
@@ -34,6 +53,7 @@ function(add_trackpad_effect name dir)
     target_compile_definitions(${name} PRIVATE -DTRANSLATION_DOMAIN=\"kwin\")
     # KWIN_VERSION_NUMBER for kwincompat.h, from the KWin found at build time.
     target_compile_definitions(${name} PRIVATE KWIN_VERSION_NUMBER=${KWIN_VERSION_NUMBER})
+    target_compile_definitions(${name} PRIVATE TPX_PAINT_RETURNS_BOOL=${TPX_PAINT_RETURNS_BOOL} TPX_SCENEVIEW_RENDERDEVICE=${TPX_SCENEVIEW_RENDERDEVICE})
     set_target_properties(${name} PROPERTIES AUTORCC ON)
     target_link_libraries(${name} PRIVATE
         KWin::kwin

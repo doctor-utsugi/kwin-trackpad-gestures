@@ -45,7 +45,7 @@ public:
 
     void prePaintScreen(ScreenPrePaintData &data TPX_PRESENT_TIME_PARAM) override;
     void prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data TPX_PRESENT_TIME_PARAM) override;
-    void paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data) override;
+    TPX_PAINT_RESULT paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data) override;
 
     // Raw touchpad swipe events, fed by ShowDesktopSwipeSpy.
     void swipeBegin(int fingerCount);

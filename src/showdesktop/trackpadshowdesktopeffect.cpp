@@ -291,14 +291,14 @@ void TrackpadShowDesktopEffect::prePaintWindow(RenderView *view, EffectWindow *w
     effects->prePaintWindow(view, w, data TPX_PRESENT_TIME_ARG);
 }
 
-void TrackpadShowDesktopEffect::paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data)
+TPX_PAINT_RESULT TrackpadShowDesktopEffect::paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data)
 {
     const auto it = m_windows.find(w);
     if (it != m_windows.end()) {
         const qreal away = m_hiding ? m_progress : 1 - m_progress;
         data.translate(it->second.offset.x() * away, it->second.offset.y() * away);
     }
-    effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+    TPX_PAINT(effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data));
 }
 
 } // namespace KWin
